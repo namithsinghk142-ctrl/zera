@@ -20,20 +20,23 @@ const INITIAL_ALBUMS = [
   { id: 5, title: 'Outrun', artist_id: 5, release_year: 2013 }
 ];
 
+const SH = (n: number) =>
+  `/api/audio?url=${encodeURIComponent(`https://www.soundhelix.com/examples/mp3/SoundHelix-Song-${n}.mp3`)}`;
+
 const INITIAL_SONGS = [
-  { id: 1,  title: 'Get Lucky',              album_id: 1, duration_seconds: 369, play_count: 142000, genre: 'Disco/Funk',          audio_url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' },
-  { id: 2,  title: 'Instant Crush',           album_id: 1, duration_seconds: 337, play_count:  98000, genre: 'Synthpop',             audio_url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3' },
-  { id: 3,  title: 'Lose Yourself to Dance',  album_id: 1, duration_seconds: 353, play_count:  76000, genre: 'Disco/Funk',          audio_url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3' },
-  { id: 4,  title: 'Blinding Lights',         album_id: 2, duration_seconds: 200, play_count: 250000, genre: 'Synthwave',            audio_url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3' },
-  { id: 5,  title: 'Save Your Tears',         album_id: 2, duration_seconds: 215, play_count: 185000, genre: 'Pop/R&B',              audio_url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3' },
-  { id: 6,  title: 'After Hours',             album_id: 2, duration_seconds: 361, play_count: 120000, genre: 'Synthwave',            audio_url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3' },
-  { id: 7,  title: 'Cornfield Chase',         album_id: 3, duration_seconds: 126, play_count:  75000, genre: 'Ambient',              audio_url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-7.mp3' },
-  { id: 8,  title: 'No Time for Caution',     album_id: 3, duration_seconds: 242, play_count:  62000, genre: 'Orchestral',           audio_url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3' },
-  { id: 9,  title: 'Stay',                    album_id: 3, duration_seconds: 412, play_count:  45000, genre: 'Orchestral',           audio_url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-9.mp3' },
-  { id: 10, title: 'Morning Coffee',          album_id: 4, duration_seconds: 180, play_count: 220000, genre: 'Lo-Fi Chill',          audio_url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-10.mp3' },
-  { id: 11, title: 'Sleepy Head',             album_id: 4, duration_seconds: 154, play_count: 175000, genre: 'Lo-Fi Chill',          audio_url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-11.mp3' },
-  { id: 12, title: 'Nightcall',               album_id: 5, duration_seconds: 258, play_count: 130000, genre: 'Synthwave',            audio_url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-12.mp3' },
-  { id: 13, title: 'Roadgame',                album_id: 5, duration_seconds: 224, play_count:  69000, genre: 'Synthwave',            audio_url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-13.mp3' },
+  { id: 1,  title: 'Get Lucky',              album_id: 1, duration_seconds: 369, play_count: 142000, genre: 'Disco/Funk',    audio_url: SH(1)  },
+  { id: 2,  title: 'Instant Crush',           album_id: 1, duration_seconds: 337, play_count:  98000, genre: 'Synthpop',      audio_url: SH(2)  },
+  { id: 3,  title: 'Lose Yourself to Dance',  album_id: 1, duration_seconds: 353, play_count:  76000, genre: 'Disco/Funk',    audio_url: SH(3)  },
+  { id: 4,  title: 'Blinding Lights',         album_id: 2, duration_seconds: 200, play_count: 250000, genre: 'Synthwave',     audio_url: SH(4)  },
+  { id: 5,  title: 'Save Your Tears',         album_id: 2, duration_seconds: 215, play_count: 185000, genre: 'Pop/R&B',       audio_url: SH(5)  },
+  { id: 6,  title: 'After Hours',             album_id: 2, duration_seconds: 361, play_count: 120000, genre: 'Synthwave',     audio_url: SH(6)  },
+  { id: 7,  title: 'Cornfield Chase',         album_id: 3, duration_seconds: 126, play_count:  75000, genre: 'Ambient',       audio_url: SH(7)  },
+  { id: 8,  title: 'No Time for Caution',     album_id: 3, duration_seconds: 242, play_count:  62000, genre: 'Orchestral',    audio_url: SH(8)  },
+  { id: 9,  title: 'Stay',                    album_id: 3, duration_seconds: 412, play_count:  45000, genre: 'Orchestral',    audio_url: SH(9)  },
+  { id: 10, title: 'Morning Coffee',          album_id: 4, duration_seconds: 180, play_count: 220000, genre: 'Lo-Fi Chill',   audio_url: SH(10) },
+  { id: 11, title: 'Sleepy Head',             album_id: 4, duration_seconds: 154, play_count: 175000, genre: 'Lo-Fi Chill',   audio_url: SH(11) },
+  { id: 12, title: 'Nightcall',               album_id: 5, duration_seconds: 258, play_count: 130000, genre: 'Synthwave',     audio_url: SH(12) },
+  { id: 13, title: 'Roadgame',                album_id: 5, duration_seconds: 224, play_count:  69000, genre: 'Synthwave',     audio_url: SH(13) },
 ];
 
 const INITIAL_PLAYLISTS = [

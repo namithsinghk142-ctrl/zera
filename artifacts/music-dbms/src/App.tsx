@@ -18,9 +18,7 @@ const NAV = [
   { id: 'sql' as Page, ic: '💻', lbl: 'SQL' },
 ];
 
-interface Popup {
-  songId: number;
-}
+interface Popup { songId: number }
 
 export default function App() {
   const [page, setPage] = useState<Page>('home');
@@ -33,15 +31,13 @@ export default function App() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const progressRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Keep audio in sync
+  // Build audio element — NO crossOrigin, audio served from our own /api/audio proxy
   useEffect(() => {
     const audio = new Audio();
-    audio.preload = 'auto';
-    audio.crossOrigin = 'anonymous';
+    audio.preload = 'none';
     audioRef.current = audio;
 
     audio.addEventListener('ended', () => {
-      // Auto-skip to next track
       setCurrentTrack(prev => {
         if (!prev) return prev;
         const tracks = db.getSongs();
@@ -56,10 +52,7 @@ export default function App() {
       });
     });
 
-    return () => {
-      audio.pause();
-      audio.src = '';
-    };
+    return () => { audio.pause(); audio.src = ''; };
   }, []);
 
   // Progress ticker
@@ -78,9 +71,7 @@ export default function App() {
   }, [isPlaying]);
 
   // Subscribe to db changes
-  useEffect(() => {
-    return db.subscribe(() => forceUpdate(n => n + 1));
-  }, []);
+  useEffect(() => db.subscribe(() => forceUpdate(n => n + 1)), []);
 
   const handlePlay = useCallback((song: Song) => {
     const audio = audioRef.current!;
@@ -88,8 +79,9 @@ export default function App() {
     setIsPlaying(true);
     setProgress(0);
     audio.src = song.audio_url;
-    audio.play().catch(() => {
-      // If browser blocks autoplay or URL fails, still show as "playing"
+    audio.volume = 1.0;
+    audio.play().catch(err => {
+      console.warn('Play failed:', err);
     });
     db.playSong(song.song_id);
   }, []);
@@ -156,18 +148,18 @@ export default function App() {
 
       {/* CONTENT AREA */}
       <main className={`content${ct ? ' with-player' : ''}`}>
-        {page === 'home' && <HomePage db={db} currentTrack={ct} isPlaying={isPlaying} onPlay={handlePlay} onAddToPlaylist={handleAddToPlaylist} />}
-        {page === 'search' && <SearchPage db={db} currentTrack={ct} isPlaying={isPlaying} onPlay={handlePlay} onAddToPlaylist={handleAddToPlaylist} />}
+        {page === 'home'    && <HomePage    db={db} currentTrack={ct} isPlaying={isPlaying} onPlay={handlePlay} onAddToPlaylist={handleAddToPlaylist} />}
+        {page === 'search'  && <SearchPage  db={db} currentTrack={ct} isPlaying={isPlaying} onPlay={handlePlay} onAddToPlaylist={handleAddToPlaylist} />}
         {page === 'library' && <LibraryPage db={db} currentTrack={ct} isPlaying={isPlaying} onPlay={handlePlay} onAddToPlaylist={handleAddToPlaylist} />}
-        {page === 'lab' && <LabPage db={db} />}
-        {page === 'sql' && <SQLPage db={db} />}
+        {page === 'lab'     && <LabPage     db={db} />}
+        {page === 'sql'     && <SQLPage     db={db} />}
       </main>
 
       {/* MINI PLAYER */}
-      <div className={`mini-player${ct ? ' show' : ''}`} style={{ position: 'relative' }}>
-        {/* Progress bar at top */}
+      <div className={`mini-player${ct ? ' show' : ''}`}>
+        {/* Clickable progress bar */}
         <div className="mp-progress" onClick={e => {
-          const rect = (e.target as HTMLElement).getBoundingClientRect();
+          const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
           const ratio = (e.clientX - rect.left) / rect.width;
           const audio = audioRef.current!;
           if (audio.duration) {
