@@ -1,0 +1,342 @@
+import React, { useState, useEffect } from 'react';
+  import { Play, Pause, SkipForward, SkipBack, Heart, PlusCircle, Trash2, ListMusic, Sparkles, Terminal } from 'lucide-react';
+
+  export default function MusicPlayer({ dbInstance, logs }) {
+    const audioRef = React.useRef(null);
+    const [songs, setSongs] = useState([]);
+    const [playlists, setPlaylists] = useState([]);
+    const [activePlaylistId, setActivePlaylistId] = useState(null);
+    
+    const [currentTrack, setCurrentTrack] = useState(null);
+    const [isPlaying, setIsPlaying] = useState(false);
+    const [playbackProgress, setPlaybackProgress] = useState(30); // percentage
+    
+    const [recommendations, setRecommendations] = useState([]);
+    const [showAddMenu, setShowAddMenu] = useState(null); // songId of song being added
+    const [logsOpen, setLogsOpen] = useState(true);
+
+    // Dynamic visualizer wave simulation
+    const [waveHeights, setWaveHeights] = useState(Array(24).fill(10));
+
+    useEffect(() => {
+      // Load catalog data
+      setSongs(dbInstance.getSongs());
+      setPlaylists(dbInstance.getPlaylists());
+      
+      // Default personalized recs for user 1 (python_papi)
+      setRecommendations(dbInstance.getPersonalizedRecommendations(1));
+
+      // Subscribe to DB updates
+      const unsubscribe = dbInstance.subscribe(() => {
+        setPlaylists(dbInstance.getPlaylists());
+        setSongs(dbInstance.getSongs());
+        setRecommendations(dbInstance.getPersonalizedRecommendations(1));
+      });
+
+      return unsubscribe;
+    }, []);
+
+    // Animation loop for audio visualizer
+    useEffect(() => {
+      let animId;
+      if (isPlaying) {
+        const tick = () => {
+          setWaveHeights(Array(24).fill(0).map(() => Math.floor(Math.random() * 85) + 15));
+          setPlaybackProgress(prev => (prev >= 100 ? 0 : prev + 0.2));
+          animId = setTimeout(tick, 150);
+        };
+        tick();
+      } else {
+        setWaveHeights(Array(24).fill(10));
+      }
+      return () => clearTimeout(animId);
+    }, [isPlaying]);
+
+    const handlePlaySong = (track) => {
+       setCurrentTrack(track);
+  setIsPlaying(true);
+
+  const file =
+    track.file ||
+    track.song_file ||
+    `/songs/${track.song_title || track.title}.mp3`;
+
+  if (audioRef.current) {
+    audioRef.current.pause();
+  }
+
+  audioRef.current = new Audio(file);
+  audioRef.current.play().catch(err => {
+    console.log("Audio failed:", err);
+  });
+
+  const res = dbInstance.playSong(track.song_id || track.id);
+    };
+
+    const handleAddToPlaylist = (playlistId, songId) => {
+      const res = dbInstance.addSongSafely(playlistId, songId);
+      setShowAddMenu(null);
+      if (res.status === 'REJECTED') {
+        alert(`RDBMS Check Aborted: ${res.message}`);
+      }
+    };
+
+    const handleRemoveFromPlaylist = (playlistId, songId) => {
+      const start = performance.now();
+      dbInstance.playlist_songs = dbInstance.playlist_songs.filter(
+        ps => !(ps.playlist_id === playlistId && ps.song_id === songId)
+      );
+      
+      // Re-trigger visual metadata update
+      const playlist = dbInstance.playlists.find(p => p.id === playlistId);
+      const song = dbInstance.songs.find(s => s.id === songId);
+      if (playlist && song) {
+        playlist.song_count -= 1;
+        playlist.total_duration_seconds -= song.duration_seconds;
+        
+        const auditId = dbInstance.audit_log.length + 1;
+        dbInstance.audit_log.push({
+          id: auditId,
+          action_type: 'DELETE_SONG',
+          table_name: 'playlist_songs',
+          details: `Removed track ID ${songId} from Playlist ID ${playlistId}`,
+          executed_by: 'SQLITE_TRIGGER',
+          timestamp: new Date().toISOString()
+        });
+        
+        dbInstance.logSQL(
+          `DELETE FROM playlist_songs WHERE playlist_id = ${playlistId} AND song_id = ${songId};`,
+          performance.now() - start,
+          'COMMIT',
+          `Track removed safely from playlist. Trigger fn_playlist_song_removed executed.`
+        );
+      }
+      dbInstance.notify();
+    };
+
+    // Get active song list
+    const activeSongs = activePlaylistId 
+      ? dbInstance.getPlaylistSongs(activePlaylistId)
+      : songs;
+
+    const activePlaylist = playlists.find(p => p.playlist_id === activePlaylistId);
+
+    return (
+      <div className="player-layout">
+        
+        {/* 1. LEFT MAIN MUSIC DASHBOARD */}
+        <div className="player-main">
+          
+          {/* NOW PLAYING JUMBO PANEL */}
+          <div className="now-playing-jumbo">
+            <div className="album-art-jumbo">
+              {currentTrack ? '📻' : '🎵'}
+            </div>
+            <div style={{ flexGrow: 1, zIndex: 1 }}>
+              <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '2px', color: 'var(--accent-cyan)', fontWeight: 700 }}>
+                {isPlaying ? 'Streaming Personal Catalog' : 'Select a track to stream'}
+              </span>
+              <h1 style={{ fontSize: '28px', marginTop: '6px', fontWeight: 800 }}>
+                {currentTrack ? currentTrack.song_title || currentTrack.title : 'Welcome to SonicBase'}
+              </h1>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginTop: '4px' }}>
+                {currentTrack ? currentTrack.artist_name : 'Your transparent, local SQL-powered library engine.'}
+              </p>
+
+              {/* Pulsing Visualizer Waves */}
+              <div className="visual-wave-bar">
+                {waveHeights.map((h, i) => (
+                  <div
+                    key={i}
+                    className="wave-node"
+                    style={{
+                      height: `${h}%`,
+                      backgroundColor: isPlaying ? 'var(--accent-cyan)' : 'var(--text-muted)',
+                      boxShadow: isPlaying ? '0 0 12px var(--accent-cyan)' : 'none'
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* SONG CATALOG GRID AND PLAYLIST SECTIONS */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 240px', gap: '24px' }}>
+            
+            {/* TRACKS LIST */}
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                <h2 style={{ fontSize: '16px', fontWeight: 700 }}>
+                  {activePlaylist ? `Playlist: ${activePlaylist.playlist_name}` : 'Trending Global Tracks [RDBMS View]'}
+                </h2>
+                {activePlaylistId && (
+                  <button
+                    onClick={() => setActivePlaylistId(null)}
+                    className="btn btn-secondary"
+                    style={{ fontSize: '11px', padding: '4px 10px' }}
+                  >
+                    Back to Global Songs
+                  </button>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {activeSongs.map((track) => (
+                  <div
+                    key={track.song_id || track.id}
+                    className="glass-card"
+                    style={{
+                      padding: '12px 18px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      backgroundColor: currentTrack?.song_id === (track.song_id || track.id) ? 'rgba(0, 240, 255, 0.05)' : 'var(--bg-card)',
+                      borderColor: currentTrack?.song_id === (track.song_id || track.id) ? 'rgba(0, 240, 255, 0.3)' : 'rgba(255,255,255,0.06)'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                      <button
+                        onClick={() => handlePlaySong(track)}
+                        className="btn btn-primary"
+                        style={{ borderRadius: '50%', width: '32px', height: '32px', padding: 0 }}
+                      >
+                        <Play size={10} fill="currentColor" style={{ marginLeft: '2px' }} />
+                      </button>
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: '14px' }}>{track.song_title || track.title}</div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                          {track.artist_name} • <span style={{ color: 'var(--accent-purple)' }}>{track.genre}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                        {Math.floor(track.duration_seconds / 60)}:{(track.duration_seconds % 60).toString().padStart(2, '0')}
+                      </span>
+                      
+                      {/* Add to Playlist button */}
+                      <div style={{ position: 'relative' }}>
+                        <button
+                          onClick={() => setShowAddMenu(showAddMenu === (track.song_id || track.id) ? null : (track.song_id || track.id))}
+                          className="btn btn-secondary"
+                          style={{ padding: '6px', borderRadius: '50%', border: 'none' }}
+                        >
+                          <PlusCircle size={15} />
+                        </button>
+                        
+                        {showAddMenu === (track.song_id || track.id) && (
+                          <div style={{ position: 'absolute', right: 0, bottom: '34px', backgroundColor: '#0c0d14', border: 'var(--glass-border)', borderRadius: '8px', width: '180px', padding: '6px', zIndex: 100, boxShadow: '0 8px 24px rgba(0,0,0,0.5)' }}>
+                            <div style={{ fontSize: '10px', color: 'var(--text-secondary)', padding: '6px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>Add to playlist:</div>
+                            {playlists.map(p => (
+                              <button
+                                key={p.playlist_id}
+                                onClick={() => handleAddToPlaylist(p.playlist_id, track.song_id || track.id)}
+                                className="menu-item"
+                                style={{ width: '100%', fontSize: '11px', padding: '6px 10px', background: 'none', border: 'none', textAlign: 'left' }}
+                              >
+                                📁 {p.playlist_name}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {activePlaylistId && (
+                        <button
+                          onClick={() => handleRemoveFromPlaylist(activePlaylistId, track.song_id)}
+                          className="btn btn-secondary"
+                          style={{ padding: '6px', borderRadius: '50%', color: 'var(--accent-red)', border: 'none' }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* PLAYLISTS NAV */}
+            <div>
+              <h2 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '16px' }}>Your Playlists</h2>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {playlists.map((pl) => (
+                  <div
+                    key={pl.playlist_id}
+                    onClick={() => setActivePlaylistId(pl.playlist_id)}
+                    className="playlist-item-card"
+                    style={{
+                      backgroundColor: activePlaylistId === pl.playlist_id ? 'var(--bg-card-hover)' : 'var(--bg-card)',
+                      borderColor: activePlaylistId === pl.playlist_id ? 'var(--accent-cyan)' : 'rgba(255,255,255,0.06)'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div className="playlist-cover-art" style={{ width: '40px', height: '40px', fontSize: '18px' }}>📁</div>
+                      <div style={{ flexGrow: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, fontSize: '13px', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{pl.playlist_name}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                          {pl.song_count} songs • {pl.formatted_duration}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+          </div>
+
+          {/* PERSONAL RECOMMENDATIONS SECTION */}
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
+              <Sparkles size={16} style={{ color: 'var(--accent-cyan)' }} />
+              <h2 style={{ fontSize: '16px', fontWeight: 700 }}>Personalized Smart Recommendations</h2>
+              <span style={{ fontSize: '10px', padding: '2px 6px', backgroundColor: 'rgba(0, 240, 255, 0.1)', color: 'var(--accent-cyan)', borderRadius: '4px', marginLeft: 'auto', fontWeight: 'bold' }}>PYTHON RATING ENGINE</span>
+            </div>
+            <div className="playlist-card-grid">
+              {recommendations.map(song => (
+                <div key={song.song_id || song.id} onClick={() => handlePlaySong(song)} className="playlist-item-card" style={{ gap: '6px' }}>
+                  <div className="playlist-cover-art">🔮</div>
+                  <div style={{ fontWeight: 600, fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{song.song_title || song.title}</div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{song.artist_name}</div>
+                  <div style={{ fontSize: '10px', color: 'var(--accent-purple)', fontWeight: 'bold', marginTop: '2px' }}>{song.genre}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+        </div>
+
+        {/* 2. RIGHT LIVE DBMS LOG DRAWSER */}
+        <div className="debugger-sidebar">
+          <div className="debugger-header">
+            <div className="pulse-node" />
+            <Terminal size={16} style={{ color: 'var(--accent-cyan)' }} />
+            <span style={{ fontSize: '12px', fontFamily: 'Orbitron', fontWeight: 900 }}>DBMS ENGINE DEBUGGER</span>
+          </div>
+          
+          <div className="log-container">
+            {logs.length > 0 ? (
+              [...logs].reverse().map((log, idx) => (
+                <div key={idx} className="log-entry">
+                  <div className="log-meta">
+                    <span className="log-time">{log.timestamp}</span>
+                    <span className={`log-status ${log.status.toLowerCase()}`}>{log.status}</span>
+                  </div>
+                  <div className="log-sql">{log.statement}</div>
+                  {log.details && <div className="log-details">{log.details}</div>}
+                </div>
+              ))
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-muted)', fontSize: '13px', padding: '20px', textAlign: 'center' }}>
+                <Terminal size={32} style={{ marginBottom: '12px', opacity: 0.2 }} />
+                <span>Awaiting user database interactions... Click buttons to trace SQL!</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+      </div>
+    );
+  }

@@ -1,0 +1,468 @@
+// ============================================================================
+// SONICBASE REACTIVE CLIENT-SIDE RDBMS SIMULATOR
+// ============================================================================
+// Purpose: Simulates a fully-functional SQLite database engine on the client.
+//          Includes tables, views, triggers, stored procedures, and atomic 
+//          transactions (with visual ROLLBACK logic).
+//          Ensures 100% runtime reliability even if the Python FastAPI is offline.
+
+const INITIAL_USERS = [
+    { id: 1, username: 'python_papi', email: 'papi@python.io', joined_at: '2026-05-23 12:00:00', status: 'Active' },
+    { id: 2, username: 'dj_nugget', email: 'nugget@rdbms.org', joined_at: '2026-05-23 12:05:00', status: 'Active' },
+    { id: 3, username: 'synth_wave_fan', email: 'synth@retro.net', joined_at: '2026-05-23 12:10:00', status: 'Active' }
+  ];
+  
+  const INITIAL_ARTISTS = [
+    { id: 1, name: 'Daft Punk', genre: 'Electronic', bio: 'Legendary French electronic music duo active from 1993 to 2021.' },
+    { id: 2, name: 'The Weeknd', genre: 'Pop/R&B', bio: 'Canadian singer-songwriter known for his sonic versatility and dark lyricism.' },
+    { id: 3, name: 'Hans Zimmer', genre: 'Soundtrack', bio: 'Academy Award-winning German film score composer and music producer.' },
+    { id: 4, name: 'Lofi Girl', genre: 'Lo-Fi Chill', bio: 'Curator and pioneer of the lofi hip hop study beats movement.' },
+    { id: 5, name: 'Kavinsky', genre: 'Synthwave', bio: 'French synthwave artist and actor drawing inspiration from 80s movie soundtracks.' }
+  ];
+  
+  const INITIAL_ALBUMS = [
+    { id: 1, title: 'Random Access Memories', artist_id: 1, release_year: 2013 },
+    { id: 2, title: 'After Hours', artist_id: 2, release_year: 2020 },
+    { id: 3, title: 'Interstellar OST', artist_id: 3, release_year: 2014 },
+    { id: 4, title: 'Chillhop Sessions', artist_id: 4, release_year: 2021 },
+    { id: 5, title: 'Outrun', artist_id: 5, release_year: 2013 }
+  ];
+  
+  const INITIAL_SONGS = [
+    { id: 1, title: 'Get Lucky', album_id: 1, duration_seconds: 369, play_count: 142000, genre: 'Disco/Funk' },
+    { id: 2, title: 'Instant Crush', album_id: 1, duration_seconds: 337, play_count: 98000, genre: 'Synthpop' },
+    { id: 3, title: 'Lose Yourself to Dance', album_id: 1, duration_seconds: 353, play_count: 76000, genre: 'Disco/Funk' },
+    { id: 4, title: 'Blinding Lights', album_id: 2, duration_seconds: 200, play_count: 250000, genre: 'Synthwave', audio: '/songs/blinding-lights.mp3' },
+    { id: 5, title: 'Save Your Tears', album_id: 2, duration_seconds: 215, play_count: 185000, genre: 'Pop/R&B' },
+    { id: 6, title: 'After Hours', album_id: 2, duration_seconds: 361, play_count: 120000, genre: 'Synthwave/Pop' },
+    { id: 7, title: 'Cornfield Chase', album_id: 3, duration_seconds: 126, play_count: 75000, genre: 'Ambient/Instrumental' },
+    { id: 8, title: 'No Time for Caution', album_id: 3, duration_seconds: 242, play_count: 62000, genre: 'Orchestral' },
+    { id: 9, title: 'Stay', album_id: 3, duration_seconds: 412, play_count: 45000, genre: 'Orchestral/Ambient' },
+    { id: 10, title: 'Morning Coffee', album_id: 4, duration_seconds: 180, play_count: 220000, genre: 'Lo-Fi Chill' },
+    { id: 11, title: 'Sleepy Head', album_id: 4, duration_seconds: 154, play_count: 175000, genre: 'Lo-Fi Chill' },
+    { id: 12, title: 'Nightcall', album_id: 5, duration_seconds: 258, play_count: 130000, genre: 'Synthwave' },
+    { id: 13, title: 'Roadgame', album_id: 5, duration_seconds: 224, play_count: 69000, genre: 'Synthwave' }
+  ];
+  
+  const INITIAL_PLAYLISTS = [
+    { id: 1, name: 'Retro Neon Vibes', description: 'Late night drives through a glassmorphic city.', user_id: 1, song_count: 2, total_duration_seconds: 458, created_at: '2026-05-23 12:15:00' },
+    { id: 2, name: 'Study Beats', description: 'Maximum concentration ambient soundscapes.', user_id: 2, song_count: 3, total_duration_seconds: 460, created_at: '2026-05-23 12:20:00' }
+  ];
+  
+  const INITIAL_PLAYLIST_SONGS = [
+    { playlist_id: 1, song_id: 4, added_at: '2026-05-23 12:16:00' },
+    { playlist_id: 1, song_id: 12, added_at: '2026-05-23 12:17:00' },
+    { playlist_id: 2, song_id: 7, added_at: '2026-05-23 12:21:00' },
+    { playlist_id: 2, song_id: 10, added_at: '2026-05-23 12:22:00' },
+    { playlist_id: 2, song_id: 11, added_at: '2026-05-23 12:23:00' }
+  ];
+  
+  const INITIAL_AUDIT_LOGS = [
+    { id: 1, action_type: 'INSERT_SONG', table_name: 'playlist_songs', details: 'Track ID 4 successfully added to Playlist ID 1', executed_by: 'SQLITE_TRIGGER', timestamp: '2026-05-23 12:16:00' },
+    { id: 2, action_type: 'INSERT_SONG', table_name: 'playlist_songs', details: 'Track ID 12 successfully added to Playlist ID 1', executed_by: 'SQLITE_TRIGGER', timestamp: '2026-05-23 12:17:00' },
+    { id: 3, action_type: 'INSERT_SONG', table_name: 'playlist_songs', details: 'Track ID 7 successfully added to Playlist ID 2', executed_by: 'SQLITE_TRIGGER', timestamp: '2026-05-23 12:21:00' },
+    { id: 4, action_type: 'INSERT_SONG', table_name: 'playlist_songs', details: 'Track ID 10 successfully added to Playlist ID 2', executed_by: 'SQLITE_TRIGGER', timestamp: '2026-05-23 12:22:00' },
+    { id: 5, action_type: 'INSERT_SONG', table_name: 'playlist_songs', details: 'Track ID 11 successfully added to Playlist ID 2', executed_by: 'SQLITE_TRIGGER', timestamp: '2026-05-23 12:23:00' }
+  ];
+  
+  class DatabaseEngine {
+    constructor() {
+      this.reset();
+      this.sqlLogs = [];
+      this.listeners = [];
+    }
+  
+    reset() {
+      this.users = JSON.parse(JSON.stringify(INITIAL_USERS));
+      this.artists = JSON.parse(JSON.stringify(INITIAL_ARTISTS));
+      this.albums = JSON.parse(JSON.stringify(INITIAL_ALBUMS));
+      this.songs = JSON.parse(JSON.stringify(INITIAL_SONGS));
+      this.playlists = JSON.parse(JSON.stringify(INITIAL_PLAYLISTS));
+      this.playlist_songs = JSON.parse(JSON.stringify(INITIAL_PLAYLIST_SONGS));
+      this.audit_log = JSON.parse(JSON.stringify(INITIAL_AUDIT_LOGS));
+      this.sqlLogs = [];
+      this.notify();
+    }
+  
+    subscribe(callback) {
+      this.listeners.push(callback);
+      return () => {
+        this.listeners = this.listeners.filter(cb => cb !== callback);
+      };
+    }
+  
+    notify() {
+      this.listeners?.forEach(cb => cb());
+    }
+  
+    logSQL(statement, duration_ms, status, details = "") {
+      const log = {
+        timestamp: new Date().toLocaleTimeString(),
+        statement: statement.trim(),
+        duration_ms: Math.round(duration_ms * 100) / 100,
+        status: status,
+        details: details
+      };
+      this.sqlLogs.push(log);
+      if (this.sqlLogs.length > 100) this.sqlLogs.shift();
+      this.notify();
+    }
+  
+    // --------------------------------------------------------------------------
+    // VIEWS EMULATION
+    // --------------------------------------------------------------------------
+    
+    // View 1: vw_playlist_directory
+    vw_playlist_directory() {
+      return this.playlists.map(p => {
+        const user = this.users.find(u => u.id === p.user_id);
+        const owner_name = user ? user.username : 'Unknown';
+        
+        // Format seconds to HH:MM:SS
+        const hrs = Math.floor(p.total_duration_seconds / 3600);
+        const mins = Math.floor((p.total_duration_seconds % 3600) / 60);
+        const secs = p.total_duration_seconds % 60;
+        
+        const formatted_duration = [
+          hrs.toString().padStart(2, '0'),
+          mins.toString().padStart(2, '0'),
+          secs.toString().padStart(2, '0')
+        ].join(':');
+  
+        return {
+          playlist_id: p.id,
+          playlist_name: p.name,
+          playlist_description: p.description,
+          owner_name,
+          song_count: p.song_count,
+          total_duration_seconds: p.total_duration_seconds,
+          formatted_duration,
+          created_at: p.created_at
+        };
+      });
+    }
+  
+    // View 2: vw_trending_tracks
+    vw_trending_tracks() {
+      return this.songs.map(s => {
+        const album = this.albums.find(a => a.id === s.album_id);
+        const album_title = album ? album.title : 'Unknown';
+        const artist = album ? this.artists.find(art => art.id === album.artist_id) : null;
+        const artist_name = artist ? artist.name : 'Unknown';
+        const release_year = album ? album.release_year : 0;
+  
+        return {
+          song_id: s.id,
+          song_title: s.title,
+          artist_name,
+          album_title,
+          duration_seconds: s.duration_seconds,
+          play_count: s.play_count,
+          genre: s.genre,
+          release_year
+        };
+      }).sort((a, b) => b.play_count - a.play_count);
+    }
+  
+    // --------------------------------------------------------------------------
+    // DATA ACCESS ENDPOINTS
+    // --------------------------------------------------------------------------
+    getSongs() {
+      return this.vw_trending_tracks();
+    }
+  
+    getPlaylists() {
+      return this.vw_playlist_directory();
+    }
+  
+    getPlaylistSongs(playlistId) {
+      const links = this.playlist_songs.filter(ps => ps.playlist_id === playlistId);
+      const songIds = links.map(l => l.song_id);
+      return this.vw_trending_tracks().filter(s => songIds.includes(s.song_id));
+    }
+  
+    getUsers() {
+      return this.users;
+    }
+  
+    getAuditLogs() {
+      return [...this.audit_log].reverse();
+    }
+  
+    getStats() {
+      return {
+        users: this.users.length,
+        songs: this.songs.length,
+        playlists: this.playlists.length,
+        audit_logs: this.audit_log.length,
+        db_size_bytes: (this.users.length + this.songs.length + this.playlists.length) * 512,
+        active_triggers: 2,
+        active_views: 2
+      };
+    }
+  
+    // Play a song & get recommendations
+    playSong(songId) {
+      const start = performance.now();
+      const song = this.songs.find(s => s.id === songId);
+      if (!song) return { status: 'ERROR', message: 'Song not found' };
+  
+      song.play_count += 1;
+      
+      const sql = `UPDATE songs SET play_count = play_count + 1 WHERE id = ${songId};`;
+      this.logSQL(sql, performance.now() - start, 'COMMIT', `Incremented play count for song: "${song.title}"`);
+  
+      const similar = this.getSimilarSongs(songId);
+      this.notify();
+      return { status: 'SUCCESS', recommendations: similar };
+    }
+  
+    getSimilarSongs(songId) {
+      const targetSong = this.songs.find(s => s.id === songId);
+      if (!targetSong) return [];
+  
+      const targetAlbum = this.albums.find(a => a.id === targetSong.album_id);
+      const targetArtistId = targetAlbum ? targetAlbum.artist_id : null;
+  
+      return this.songs
+        .filter(s => s.id !== songId)
+        .map(s => {
+          const album = this.albums.find(a => a.id === s.album_id);
+          const artist = album ? this.artists.find(art => art.id === album.artist_id) : null;
+          const score = (album && album.artist_id === targetArtistId ? 2 : 0) + (s.genre === targetSong.genre ? 1 : 0);
+          
+          return {
+            song_id: s.id,
+            song_title: s.title,
+            artist_name: artist ? artist.name : 'Unknown',
+            genre: s.genre,
+            play_count: s.play_count,
+            similarity_score: score
+          };
+        })
+        .filter(s => s.similarity_score > 0)
+        .sort((a, b) => b.similarity_score - a.similarity_score || b.play_count - a.play_count)
+        .slice(0, 4);
+    }
+  
+    getPersonalizedRecommendations(userId) {
+      // Find genres in user's playlists
+      const userPlaylists = this.playlists.filter(p => p.user_id === userId).map(p => p.id);
+      const userSongIds = this.playlist_songs
+        .filter(ps => userPlaylists.includes(ps.playlist_id))
+        .map(ps => ps.song_id);
+      
+      const userSongs = this.songs.filter(s => userSongIds.includes(s.id));
+      
+      const genreCounts = {};
+      userSongs.forEach(s => {
+        genreCounts[s.genre] = (genreCounts[s.genre] || 0) + 1;
+      });
+  
+      const favoriteGenres = Object.keys(genreCounts).sort((a,b) => genreCounts[b] - genreCounts[a]);
+  
+      if (favoriteGenres.length === 0) {
+        // Fallback: top trending
+        return this.getSongs().slice(0, 5);
+      }
+  
+      // Find songs in favorite genres that user hasn't added yet
+      return this.getSongs()
+        .filter(s => !userSongIds.includes(s.song_id) && favoriteGenres.includes(s.genre))
+        .sort((a,b) => b.play_count - a.play_count)
+        .slice(0, 5);
+    }
+  
+    // --------------------------------------------------------------------------
+    // CONSOLE SQL EXECUTION
+    // --------------------------------------------------------------------------
+    executeCustomSQL(rawSql) {
+      const sql = rawSql.trim().replace(/;$/, '');
+      const start = performance.now();
+      
+      try {
+        if (sql.toUpperCase().startsWith("SELECT")) {
+          // A very basic simulated SELECT engine for user demonstration
+          if (sql.toUpperCase().includes("FROM SONGS") || sql.toUpperCase().includes("VW_TRENDING_TRACKS")) {
+            const data = this.vw_trending_tracks();
+            this.logSQL(sql, performance.now() - start, 'SUCCESS', `Simulated view return: ${data.length} rows.`);
+            return { status: 'SUCCESS', headers: Object.keys(data[0]), rows: data };
+          }
+          if (sql.toUpperCase().includes("FROM PLAYLISTS") || sql.toUpperCase().includes("VW_PLAYLIST_DIRECTORY")) {
+            const data = this.vw_playlist_directory();
+            this.logSQL(sql, performance.now() - start, 'SUCCESS', `Simulated view return: ${data.length} rows.`);
+            return { status: 'SUCCESS', headers: Object.keys(data[0]), rows: data };
+          }
+          if (sql.toUpperCase().includes("FROM USERS")) {
+            const data = this.users;
+            this.logSQL(sql, performance.now() - start, 'SUCCESS', `Simulated user fetch: ${data.length} rows.`);
+            return { status: 'SUCCESS', headers: Object.keys(data[0]), rows: data };
+          }
+          if (sql.toUpperCase().includes("FROM AUDIT_LOG")) {
+            const data = this.getAuditLogs();
+            this.logSQL(sql, performance.now() - start, 'SUCCESS', `Simulated audit fetch: ${data.length} rows.`);
+            return { status: 'SUCCESS', headers: Object.keys(data[0]), rows: data };
+          }
+          
+          throw new Error("Simulated SQL engine supports: SELECT * FROM [songs | playlists | users | audit_log | vw_trending_tracks | vw_playlist_directory]");
+        }
+        
+        throw new Error("Custom updates not supported on frontend sandbox. Please use our dedicated Interactive Procedures & Transactions panels to run modify scripts.");
+      } catch (err) {
+        this.logSQL(sql, performance.now() - start, 'ROLLBACK', `Execution failed: ${err.message}`);
+        return { status: 'ERROR', message: err.message };
+      }
+    }
+  
+    // --------------------------------------------------------------------------
+    // PROCEDURES & TRANSACTIONS LAB (Simulated atomic states)
+    // --------------------------------------------------------------------------
+    
+    // Procedure 1: sp_add_song_safely
+    addSongSafely(playlistId, songId) {
+      const start = performance.now();
+      try {
+        // Begin Transaction
+        const playlist = this.playlists.find(p => p.id === playlistId);
+        if (!playlist) throw new Error("Playlist does not exist.");
+  
+        const song = this.songs.find(s => s.id === songId);
+        if (!song) throw new Error("Song does not exist.");
+  
+        const duplicate = this.playlist_songs.find(ps => ps.playlist_id === playlistId && ps.song_id === songId);
+        if (duplicate) throw new Error("Song is already in the playlist (Unique Constraint Checked).");
+  
+        if (playlist.song_count >= 20) throw new Error("Playlist song limit reached (max 20 songs).");
+  
+        // 1. Insert connection
+        this.playlist_songs.push({
+          playlist_id: playlistId,
+          song_id: songId,
+          added_at: new Date().toISOString()
+        });
+  
+        // 2. TRIGGER AUTOMATICALLY RUNS
+        playlist.song_count += 1;
+        playlist.total_duration_seconds += song.duration_seconds;
+  
+        const auditId = this.audit_log.length + 1;
+        this.audit_log.push({
+          id: auditId,
+          action_type: 'INSERT_SONG',
+          table_name: 'playlist_songs',
+          details: `Track "${song.title}" added to Playlist "${playlist.name}"`,
+          executed_by: 'SQLITE_TRIGGER',
+          timestamp: new Date().toISOString()
+        });
+  
+        // Commit
+        const duration = performance.now() - start;
+        this.logSQL("CALL sp_add_song_safely", duration, 'COMMIT', `Track added successfully to playlist.`);
+        this.notify();
+        return { status: 'SUCCESS', message: 'Track added successfully to playlist.' };
+  
+      } catch (err) {
+        const duration = performance.now() - start;
+        this.logSQL("CALL sp_add_song_safely", duration, 'ROLLBACK', `Rejected: ${err.message}`);
+        return { status: 'REJECTED', message: err.message };
+      }
+    }
+  
+    // Procedure 2: sp_merge_playlists
+    mergePlaylists(sourceId, destId) {
+      const start = performance.now();
+      try {
+        const source = this.playlists.find(p => p.id === sourceId);
+        const dest = this.playlists.find(p => p.id === destId);
+        if (!source || !dest) throw new Error("One or both playlists do not exist.");
+  
+        const sourceSongs = this.playlist_songs.filter(ps => ps.playlist_id === sourceId).map(ps => ps.song_id);
+        
+        let added = 0;
+        let skipped = 0;
+        
+        // Atomically process
+        sourceSongs.forEach(songId => {
+          const res = this.addSongSafely(destId, songId);
+          if (res.status === 'SUCCESS') added++;
+          else skipped++;
+        });
+  
+        const auditId = this.audit_log.length + 1;
+        this.audit_log.push({
+          id: auditId,
+          action_type: 'MERGE_PLAYLISTS',
+          table_name: 'playlists',
+          details: `Merged Playlist ID ${sourceId} into ID ${destId}. Added ${added}, skipped ${skipped}.`,
+          executed_by: 'sp_merge_playlists',
+          timestamp: new Date().toISOString()
+        });
+  
+        const duration = performance.now() - start;
+        this.logSQL("CALL sp_merge_playlists", duration, 'COMMIT', `Merged playlists. Added ${added} songs, skipped ${skipped} duplicates.`);
+        this.notify();
+        return { status: 'SUCCESS', message: `Playlists merged successfully. ${added} added, ${skipped} skipped.` };
+  
+      } catch (err) {
+        const duration = performance.now() - start;
+        this.logSQL("CALL sp_merge_playlists", duration, 'ROLLBACK', `System abort: ${err.message}`);
+        return { status: 'ERROR', message: err.message };
+      }
+    }
+  
+    // Transaction 2: cascade deactivation
+    deactivateUser(userId, forceFailure) {
+      const start = performance.now();
+      try {
+        // Begin Transaction
+        const user = this.users.find(u => u.id === userId);
+        if (!user) throw new Error("User does not exist.");
+  
+        const originalStatus = user.status;
+        const originalPlaylists = JSON.parse(JSON.stringify(this.playlists));
+        const originalPlaylistSongs = JSON.parse(JSON.stringify(this.playlist_songs));
+        const originalAudit = JSON.parse(JSON.stringify(this.audit_log));
+  
+        // Step 1: Status update
+        if (forceFailure) {
+          // Trigger simulated check constraint fail
+          throw new TypeError("CHECK CONSTRAINT FAILED: Status 'Banned' violated CHECK(status IN ('Active', 'Deactivated')).");
+        }
+  
+        user.status = 'Deactivated';
+  
+        // Step 2: Cascading purges
+        const ownedPlaylists = this.playlists.filter(p => p.user_id === userId).map(p => p.id);
+        this.playlists = this.playlists.filter(p => p.user_id !== userId);
+        this.playlist_songs = this.playlist_songs.filter(ps => !ownedPlaylists.includes(ps.playlist_id));
+  
+        // Step 3: Audit Log
+        const auditId = this.audit_log.length + 1;
+        this.audit_log.push({
+          id: auditId,
+          action_type: 'DEACTIVATE_USER',
+          table_name: 'users',
+          details: `User "${user.username}" deactivated. ${ownedPlaylists.length} playlists purged.`,
+          executed_by: 'ADMIN_PORTAL',
+          timestamp: new Date().toISOString()
+        });
+  
+        // Commit
+        const duration = performance.now() - start;
+        this.logSQL("BEGIN TRANSACTION; ... COMMIT;", duration, 'COMMIT', `Deactivated user ${user.username} and cleaned cascading records.`);
+        this.notify();
+        return { status: 'SUCCESS', message: `User account '${user.username}' deactivated. Content safely purged.` };
+  
+      } catch (err) {
+        const duration = performance.now() - start;
+        this.logSQL("BEGIN TRANSACTION; ... ROLLBACK;", duration, 'ROLLBACK', `Transaction rolled back due to: ${err.message}`);
+        return { 
+          status: 'ROLLBACK_SUCCESSFUL', 
+          message: `ROLLBACK OCCURRED SAFELY: ${err.message} All database edits reverted.` 
+        };
+      }
+    }
+  }
+  
+  // Singleton instance
+  export const db = new DatabaseEngine();

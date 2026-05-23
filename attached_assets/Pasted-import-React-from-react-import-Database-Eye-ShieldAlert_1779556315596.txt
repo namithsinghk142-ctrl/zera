@@ -1,0 +1,215 @@
+import React from 'react';
+import { Database, Eye, ShieldAlert, Cpu } from 'lucide-react';
+import TableViewer from './TableViewer';
+
+export default function DBMSDashboard({ stats, dbInstance }) {
+  // Format database size nicely
+  const formatSize = (bytes) => {
+    if (!bytes) return '0 B';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      
+      {/* SECTION 1: SYSTEM CATALOG SUMMARY */}
+      <div className="stats-grid">
+        <div className="glass-card stat-card cyan">
+          <div className="stat-lbl">System Catalog Size</div>
+          <div className="stat-val">{formatSize(stats.db_size_bytes)}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+            <Database size={12} />
+            <span>SQLite Portable Database</span>
+          </div>
+        </div>
+
+        <div className="glass-card stat-card">
+          <div className="stat-lbl">Total Songs & Users</div>
+          <div className="stat-val" style={{ fontSize: '26px' }}>
+            🎵 {stats.songs} | 👤 {stats.users}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-secondary)', marginTop: '6px' }}>
+            <span>Relational Schema Entries</span>
+          </div>
+        </div>
+
+        <div className="glass-card stat-card green">
+          <div className="stat-lbl">Active RDBMS Views</div>
+          <div className="stat-val">{stats.active_views}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--accent-green)', marginTop: '4px' }}>
+            <Eye size={12} />
+            <span>vw_playlist_directory, vw_trending_tracks</span>
+          </div>
+        </div>
+
+        <div className="glass-card stat-card orange">
+          <div className="stat-lbl">Active Triggers</div>
+          <div className="stat-val">{stats.active_triggers}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--accent-orange)', marginTop: '4px' }}>
+            <ShieldAlert size={12} />
+            <span>Song inserts & purges tracked</span>
+          </div>
+        </div>
+      </div>
+
+      {/* SECTION 2: INTERACTIVE SCHEMAS & TABULAR VIEWS */}
+      <div className="glass-card">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
+          <Cpu size={20} className="gradient-text" />
+          <h2 style={{ fontSize: '18px', fontWeight: 700 }}>Interactive Database Tables</h2>
+        </div>
+        <TableViewer dbInstance={dbInstance} />
+      </div>
+
+      {/* SECTION 3: VISUAL ER DIAGRAM */}
+      <div className="glass-card">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
+          <Database size={20} style={{ color: 'var(--accent-cyan)' }} />
+          <h2 style={{ fontSize: '18px', fontWeight: 700 }}>Database Entity-Relationship (ER) Diagram</h2>
+        </div>
+        
+        <div style={{ width: '100%', overflowX: 'auto', backgroundColor: '#05060b', border: 'var(--glass-border)', borderRadius: '12px', padding: '20px' }}>
+          <svg width="900" height="420" viewBox="0 0 900 420" style={{ display: 'block', margin: '0 auto' }}>
+            <defs>
+              {/* Glowing shadow filter */}
+              <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="4" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+              
+              {/* Gradient styles for schema lines */}
+              <linearGradient id="grad-line-1" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="var(--accent-cyan)" stopOpacity="0.8" />
+                <stop offset="100%" stopColor="var(--accent-purple)" stopOpacity="0.4" />
+              </linearGradient>
+            </defs>
+
+            {/* CONNECTIONS AND CARDINALITY MAPPINGS */}
+            {/* Users -> Playlists */}
+            <path d="M 180,80 L 320,80" fill="none" stroke="url(#grad-line-1)" strokeWidth="2" strokeDasharray="4 2" />
+            <text x="190" y="75" fill="var(--accent-cyan)" fontSize="10" fontWeight="bold">1</text>
+            <text x="305" y="75" fill="var(--accent-cyan)" fontSize="10" fontWeight="bold">∞</text>
+
+            {/* Artists -> Albums */}
+            <path d="M 180,240 L 320,240" fill="none" stroke="url(#grad-line-1)" strokeWidth="2" />
+            <text x="190" y="235" fill="var(--accent-cyan)" fontSize="10" fontWeight="bold">1</text>
+            <text x="305" y="235" fill="var(--accent-cyan)" fontSize="10" fontWeight="bold">∞</text>
+
+            {/* Albums -> Songs */}
+            <path d="M 480,240 L 520,240" fill="none" stroke="url(#grad-line-1)" strokeWidth="2" />
+            <text x="490" y="235" fill="var(--accent-cyan)" fontSize="10" fontWeight="bold">1</text>
+            <text x="508" y="235" fill="var(--accent-cyan)" fontSize="10" fontWeight="bold">∞</text>
+
+            {/* Playlists -> Playlist_Songs */}
+            <path d="M 480,80 L 520,80" fill="none" stroke="url(#grad-line-1)" strokeWidth="2" />
+            <text x="490" y="75" fill="var(--accent-cyan)" fontSize="10" fontWeight="bold">1</text>
+            <text x="508" y="75" fill="var(--accent-cyan)" fontSize="10" fontWeight="bold">∞</text>
+
+            {/* Songs -> Playlist_Songs */}
+            <path d="M 600,180 L 600,120" fill="none" stroke="url(#grad-line-1)" strokeWidth="2" />
+            <text x="605" y="170" fill="var(--accent-cyan)" fontSize="10" fontWeight="bold">1</text>
+            <text x="605" y="132" fill="var(--accent-cyan)" fontSize="10" fontWeight="bold">∞</text>
+
+            {/* Audit Log -> Floating Independent Table */}
+            <rect x="730" y="325" width="140" height="2" fill="var(--accent-orange)" opacity="0.3" />
+
+            {/* ENTITY CARDS */}
+            {/* Table 1: Users */}
+            <g transform="translate(20, 20)">
+              <rect x="0" y="0" width="160" height="120" rx="8" fill="#0d0e15" stroke="var(--accent-cyan)" strokeWidth="1" />
+              <rect x="0" y="0" width="160" height="30" rx="8" fill="rgba(0, 240, 255, 0.1)" />
+              <text x="12" y="20" fill="var(--text-primary)" fontSize="12" fontWeight="bold" fontFamily="Orbitron">👤 Users</text>
+              
+              <text x="12" y="52" fill="var(--accent-cyan)" fontSize="10" fontWeight="bold">🔑 id [PK]</text>
+              <text x="12" y="72" fill="var(--text-primary)" fontSize="10">username (string)</text>
+              <text x="12" y="92" fill="var(--text-primary)" fontSize="10">email (string)</text>
+              <text x="12" y="110" fill="var(--text-secondary)" fontSize="9">status (Active|Deact)</text>
+            </g>
+
+            {/* Table 2: Playlists */}
+            <g transform="translate(320, 20)">
+              <rect x="0" y="0" width="160" height="120" rx="8" fill="#0d0e15" stroke="var(--accent-cyan)" strokeWidth="1" />
+              <rect x="0" y="0" width="160" height="30" rx="8" fill="rgba(0, 240, 255, 0.1)" />
+              <text x="12" y="20" fill="var(--text-primary)" fontSize="12" fontWeight="bold" fontFamily="Orbitron">📁 Playlists</text>
+              
+              <text x="12" y="52" fill="var(--accent-cyan)" fontSize="10" fontWeight="bold">🔑 id [PK]</text>
+              <text x="12" y="72" fill="var(--text-secondary)" fontSize="10">🔗 user_id [FK]</text>
+              <text x="12" y="92" fill="var(--text-primary)" fontSize="10">name (string)</text>
+              <text x="12" y="110" fill="var(--accent-green)" fontSize="9">song_count [Trig]</text>
+            </g>
+
+            {/* Table 3: Playlist_Songs */}
+            <g transform="translate(520, 20)">
+              <rect x="0" y="0" width="160" height="100" rx="8" fill="#0d0e15" stroke="var(--accent-purple)" strokeWidth="1" filter="url(#glow)" />
+              <rect x="0" y="0" width="160" height="30" rx="8" fill="rgba(112, 0, 255, 0.2)" />
+              <text x="12" y="20" fill="var(--text-primary)" fontSize="11" fontWeight="bold" fontFamily="Orbitron">🔗 Playlist_Songs</text>
+              
+              <text x="12" y="52" fill="var(--accent-purple)" fontSize="10" fontWeight="bold">🔑🔗 playlist_id [PK,FK]</text>
+              <text x="12" y="72" fill="var(--accent-purple)" fontSize="10" fontWeight="bold">🔑🔗 song_id [PK,FK]</text>
+              <text x="12" y="92" fill="var(--text-secondary)" fontSize="9">added_at (date)</text>
+            </g>
+
+            {/* Table 4: Artists */}
+            <g transform="translate(20, 180)">
+              <rect x="0" y="0" width="160" height="110" rx="8" fill="#0d0e15" stroke="var(--accent-cyan)" strokeWidth="1" />
+              <rect x="0" y="0" width="160" height="30" rx="8" fill="rgba(0, 240, 255, 0.1)" />
+              <text x="12" y="20" fill="var(--text-primary)" fontSize="12" fontWeight="bold" fontFamily="Orbitron">🎤 Artists</text>
+              
+              <text x="12" y="52" fill="var(--accent-cyan)" fontSize="10" fontWeight="bold">🔑 id [PK]</text>
+              <text x="12" y="72" fill="var(--text-primary)" fontSize="10">name (string)</text>
+              <text x="12" y="92" fill="var(--text-primary)" fontSize="10">genre (string)</text>
+            </g>
+
+            {/* Table 5: Albums */}
+            <g transform="translate(320, 180)">
+              <rect x="0" y="0" width="160" height="110" rx="8" fill="#0d0e15" stroke="var(--accent-cyan)" strokeWidth="1" />
+              <rect x="0" y="0" width="160" height="30" rx="8" fill="rgba(0, 240, 255, 0.1)" />
+              <text x="12" y="20" fill="var(--text-primary)" fontSize="12" fontWeight="bold" fontFamily="Orbitron">💿 Albums</text>
+              
+              <text x="12" y="52" fill="var(--accent-cyan)" fontSize="10" fontWeight="bold">🔑 id [PK]</text>
+              <text x="12" y="72" fill="var(--text-secondary)" fontSize="10">🔗 artist_id [FK]</text>
+              <text x="12" y="92" fill="var(--text-primary)" fontSize="10">title (string)</text>
+            </g>
+
+            {/* Table 6: Songs */}
+            <g transform="translate(520, 180)">
+              <rect x="0" y="0" width="160" height="120" rx="8" fill="#0d0e15" stroke="var(--accent-cyan)" strokeWidth="1" />
+              <rect x="0" y="0" width="160" height="30" rx="8" fill="rgba(0, 240, 255, 0.1)" />
+              <text x="12" y="20" fill="var(--text-primary)" fontSize="12" fontWeight="bold" fontFamily="Orbitron">🎶 Songs</text>
+              
+              <text x="12" y="52" fill="var(--accent-cyan)" fontSize="10" fontWeight="bold">🔑 id [PK]</text>
+              <text x="12" y="72" fill="var(--text-secondary)" fontSize="10">🔗 album_id [FK]</text>
+              <text x="12" y="92" fill="var(--text-primary)" fontSize="10">title (string)</text>
+              <text x="12" y="110" fill="var(--text-secondary)" fontSize="9">play_count (int)</text>
+            </g>
+
+            {/* Table 7: Audit Log (Audit tracking) */}
+            <g transform="translate(710, 20)">
+              <rect x="0" y="0" width="170" height="130" rx="8" fill="#0d0e15" stroke="var(--accent-orange)" strokeWidth="1" />
+              <rect x="0" y="0" width="170" height="30" rx="8" fill="rgba(255, 184, 0, 0.1)" />
+              <text x="12" y="20" fill="var(--text-primary)" fontSize="12" fontWeight="bold" fontFamily="Orbitron">📜 Audit_Log</text>
+              
+              <text x="12" y="52" fill="var(--accent-orange)" fontSize="10" fontWeight="bold">🔑 id [PK]</text>
+              <text x="12" y="72" fill="var(--text-primary)" fontSize="10">action_type (string)</text>
+              <text x="12" y="92" fill="var(--text-primary)" fontSize="10">details (text)</text>
+              <text x="12" y="112" fill="var(--text-secondary)" fontSize="9">timestamp (date)</text>
+            </g>
+
+            {/* Key/Legend */}
+            <g transform="translate(710, 220)">
+              <rect x="0" y="0" width="170" height="80" rx="6" fill="#07070c" border="var(--glass-border)" stroke="rgba(255,255,255,0.05)" strokeWidth="1" />
+              <text x="10" y="20" fill="var(--text-secondary)" fontSize="10" fontWeight="bold">DIAGRAM LEGEND</text>
+              <rect x="10" y="32" width="10" height="10" fill="var(--accent-cyan)" rx="2" />
+              <text x="28" y="41" fill="var(--text-primary)" fontSize="9">Standard Relations</text>
+              <rect x="10" y="52" width="10" height="10" fill="var(--accent-purple)" rx="2" />
+              <text x="28" y="61" fill="var(--text-primary)" fontSize="9">Composite PK-FK Mapping</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+  );
+}
