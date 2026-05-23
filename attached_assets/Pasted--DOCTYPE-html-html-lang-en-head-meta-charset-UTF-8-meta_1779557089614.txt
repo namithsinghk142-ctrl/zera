@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SonicBase — SQL-Powered Music Library</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎵</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#080810;--bg2:#0d0e18;--bg3:rgba(18,20,36,0.6);
+  --cyan:#00f0ff;--purple:#7000ff;--green:#00ff66;--red:#ff0055;--orange:#ffb800;
+  --text:#fff;--t2:#8a8d9a;--t3:#4e515d;
+  --grad:linear-gradient(135deg,#00f0ff,#7000ff);
+  --glass:1px solid rgba(255,255,255,0.07);
+  --sh:0 8px 32px rgba(0,0,0,0.4);
+}
+body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;height:100vh;overflow:hidden;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--cyan)}
+
+/* AMBIENT GLOW */
+#app{position:relative;height:100vh;width:100vw;overflow:hidden}
+.amb{position:fixed;top:-20%;left:5%;width:90%;height:90%;
+  background:radial-gradient(ellipse,rgba(112,0,255,0.1) 0%,transparent 70%);
+  pointer-events:none;z-index:0}
+
+/* TOP BAR */
+#topbar{
+  position:fixed;top:0;left:0;right:0;height:58px;z-index:100;
+  background:rgba(8,8,16,0.95);backdrop-filter:blur(20px);
+  border-bottom:var(--glass);display:flex;align-items:center;
+  justify-content:space-between;padding:0 20px;
+}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-glyph{font-size:22px}
+.logo-text{font-family:'Orbitron',sans-serif;font-weight:900;font-size:16px;
+  background:var(--grad);background-clip:text;
+color:transparent;-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:1px}
+.topbar-r{display:flex;align-items:center;gap:10px}
+.db-badge{font-size:10px;font-weight:700;color:var(--green);
+  background:rgba(0,255,102,0.1);border:1px solid rgba(0,255,102,0.2);
+  padding:4px 10px;border-radius:20px;letter-spacing:.5px}
+#reset-btn{background:rgba(255,255,255,0.06);border:var(--glass);color:var(--t2);
+  padding:6px 14px;border-radius:20px;font-size:12px;cursor:pointer;
+  font-family:inherit;font-weight:500;transition:all .2s}
+#reset-btn:hover{background:rgba(255,255,255,0.1);color:var(--text)}
+
+/* CONTENT AREA */
+#content{position:fixed;top:58px;left:0;right:0;bottom:80px;overflow-y:auto;z-index:1}
+#content.with-player{bottom:144px}
+.page{padding:20px 18px 32px;max-width:1080px;margin:0 auto}
+
+/* MINI PLAYER */
+#mini-player{
+  position:fixed;bottom:80px;left:0;right:0;height:66px;z-index:90;
+  background:rgba(12,13,22,0.97);backdrop-filter:blur(20px);
+  border-top:var(--glass);display:flex;align-items:center;gap:14px;padding:0 18px;
+  transform:translateY(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);
+}
+#mini-player.show{transform:translateY(0)}
+.mp-art{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;
+  justify-content:center;font-size:20px;flex-shrink:0}
+.mp-info{flex-grow:1;min-width:0}
+.mp-title{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-artist{font-size:11px;color:var(--t2);margin-top:1px}
+.mp-wave{display:flex;align-items:flex-end;gap:2px;height:26px;width:36px;flex-shrink:0}
+.mp-wave .wb{flex:1;border-radius:2px;background:var(--cyan);transform-origin:bottom}
+.mp-wave.on .wb{animation:wav 1.2s ease-in-out infinite}
+.mp-wave .wb:nth-child(1){height:35%;animation-delay:0s}
+.mp-wave .wb:nth-child(2){height:65%;animation-delay:.15s}
+.mp-wave .wb:nth-child(3){height:45%;animation-delay:.3s}
+.mp-wave .wb:nth-child(4){height:85%;animation-delay:.1s}
+.mp-wave .wb:nth-child(5){height:55%;animation-delay:.25s}
+.mp-wave .wb:nth-child(6){height:40%;animation-delay:.05s}
+@keyframes wav{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+.mp-btn{width:38px;height:38px;border-radius:50%;background:var(--grad);border:none;
+  color:#fff;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;transition:all .2s}
+.mp-btn:hover{box-shadow:0 0 18px rgba(0,240,255,0.4)}
+
+/* BOTTOM NAV */
+#bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;height:80px;z-index:100;
+  background:rgba(8,8,16,0.98);backdrop-filter:blur(20px);border-top:var(--glass);
+  display:flex;align-items:center;justify-content:space-around;padding:0 8px;
+}
+.nav-btn{display:flex;flex-direction:column;align-items:center;gap:3px;
+  background:none;border:none;color:var(--t3);cursor:pointer;
+  padding:8px 18px;border-radius:12px;transition:all .2s;font-family:inherit;position:relative}
+.nav-btn:hover{color:var(--t2)}
+.nav-btn.on{color:var(--cyan)}
+.nav-btn.on .nav-ic{filter:drop-shadow(0 0 7px var(--cyan))}
+.nav-ic{font-size:21px;line-height:1}
+.nav-lbl{font-size:10px;font-weight:600;letter-spacing:.3px}
+.nav-btn.on::after{content:'';display:block;width:4px;height:4px;border-radius:50%;
+  background:var(--cyan);position:absolute;bottom:2px}
+
+/* COMMON */
+.gc{background:var(--bg3);border:var(--glass);border-radius:16px;padding:20px;backdrop-filter:blur(12px)}
+.sec-title{font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;color:var(--t2);
+  text-transform:uppercase;letter-spacing:1.5px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.bdg{font-size:8px;padding:2px 7px;border-radius:4px;font-weight:700;letter-spacing:.5px}
+.b-c{background:rgba(0,240,255,0.12);color:var(--cyan)}
+.b-p{background:rgba(112,0,255,0.18);color:#a855f7}
+.b-g{background:rgba(0,255,102,0.12);color:var(--green)}
+.b-o{background:rgba(255,184,0,0.12);color:var(--orange)}
+.btn-gl{background:rgba(255,255,255,0.06);border:var(--glass);color:var(--t2);
+  padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;
+  font-family:inherit;transition:all .15s}
+.btn-gl:hover{background:rgba(255,255,255,0.1);color:var(--text)}
+.btn-gl.on{background:rgba(0,240,255,0.1);border-color:rgba(0,240,255,.3);color:var(--cyan)}
+
+/* NOW PLAYING BANNER */
+.np-banner{border-radius:20px;padding:26px;display:flex;align-items:center;gap:22px;
+  background:linear-gradient(135deg,rgba(112,0,255,0.2),rgba(0,240,255,0.05));
+  border:var(--glass);margin-bottom:26px;position:relative;overflow:hidden}
+.np-banner::before{content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at 25% 50%,rgba(112,0,255,0.15),transparent 65%);pointer-events:none}
+.np-art{width:110px;height:110px;border-radius:14px;display:flex;align-items:center;
+  justify-content:center;font-size:52px;flex-shrink:0;box-shadow:0 8px 28px rgba(0,0,0,0.5)}
+.np-info{flex-grow:1;z-index:1;min-width:0}
+.np-lbl{font-size:9px;color:var(--cyan);font-weight:700;text-transform:uppercase;letter-spacing:2px;margin-bottom:5px}
+.np-title{font-size:22px;font-weight:800;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.np-artist{font-size:13px;color:var(--t2);margin-bottom:14px}
+.big-wave{display:flex;align-items:flex-end;gap:3px;height:38px}
+.big-wave .wb{flex:1;border-radius:3px;background:var(--cyan);transform-origin:bottom}
+.big-wave.on .wb{animation:wav 1.2s ease-in-out infinite}
+.big-wave:not(.on) .wb{height:8% !important;opacity:.25}
+.big-wave.on .wb:nth-child(1){height:30%;animation-delay:0s}
+.big-wave.on .wb:nth-child(2){height:70%;animation-delay:.08s}
+.big-wave.on .wb:nth-child(3){height:45%;animation-delay:.16s}
+.big-wave.on .wb:nth-child(4){height:90%;animation-delay:.24s}
+.big-wave.on .wb:nth-child(5){height:55%;animation-delay:.12s}
+.big-wave.on .wb:nth-child(6){height:80%;animation-delay:.2s}
+.big-wave.on .wb:nth-child(7){height:40%;animation-delay:.04s}
+.big-wave.on .wb:nth-child(8){height:65%;animation-delay:.18s}
+.big-wave.on .wb:nth-child(9){height:35%;animation-delay:.28s}
+.big-wave.on .wb:nth-child(10){height:75%;animation-delay:.06s}
+.big-wave.on .wb:nth-child(11){height:50%;animation-delay:.22s}
+.big-wave.on .wb:nth-child(12){height:85%;animation-delay:.14s}
+
+/* SQUARE RECOMMENDATION CARDS (Spotify Style) */
+.recs-row{display:flex;gap:14px;overflow-x:auto;padding-bottom:6px;
+  -ms-overflow-style:none;scrollbar-width:none}
+.recs-row::-webkit-scrollbar{display:none}
+.rec-card{flex-shrink:0;width:146px;cursor:pointer;
+  transition:transform .25s cubic-bezier(.4,0,.2,1)}
+.rec-card:hover{transform:translateY(-6px)}
+.rec-art{width:146px;height:146px;border-radius:16px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:52px;position:relative;overflow:hidden;transition:box-shadow .3s}
+.rec-card:hover .rec-art{box-shadow:0 0 38px rgba(0,240,255,.32),0 16px 32px rgba(0,0,0,.5)}
+.rec-overlay{position:absolute;inset:0;background:rgba(0,0,0,.45);
+  display:flex;align-items:center;justify-content:center;opacity:0;
+  transition:opacity .2s;border-radius:16px}
+.rec-overlay-btn{width:46px;height:46px;border-radius:50%;background:var(--grad);border:none;
+  color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 16px rgba(0,0,0,.5)}
+.rec-card:hover .rec-overlay{opacity:1}
+.rec-title{margin-top:9px;font-size:13px;font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec-meta{font-size:11px;color:var(--t2);margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* HOME LAYOUT */
+.home-grid{display:grid;grid-template-columns:1fr 310px;gap:20px}
+@media(max-width:900px){.home-grid{grid-template-columns:1fr}.log-col{display:none}}
+
+/* LOG PANEL */
+.log-col{background:#05060b;border:var(--glass);border-radius:16px;
+  display:flex;flex-direction:column;overflow:hidden;max-height:calc(100vh - 200px);position:sticky;top:0}
+.log-hdr{padding:13px 16px;border-bottom:var(--glass);display:flex;align-items:center;gap:8px;flex-shrink:0}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 8px var(--green);animation:pls 1.5s infinite alternate}
+@keyframes pls{0%{opacity:.6;transform:scale(1)}100%{opacity:1;transform:scale(1.15)}}
+.log-ttl{font-family:'Orbitron',sans-serif;font-size:10px;font-weight:700;color:var(--t2);letter-spacing:.4px}
+.log-body{flex-grow:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:7px}
+.log-entry{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.04);
+  border-radius:8px;padding:9px;animation:sli .2s ease}
+@keyframes sli{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.log-top{display:flex;justify-content:space-between;margin-bottom:4px}
+.log-ts{font-size:9px;color:var(--t3)}
+.log-st{font-size:8px;font-weight:700;padding:1px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:.4px}
+.log-st.commit{background:rgba(0,255,102,.1);color:var(--green)}
+.log-st.success{background:rgba(0,240,255,.1);color:var(--cyan)}
+.log-st.rollback{background:rgba(255,0,85,.1);color:var(--red)}
+.log-st.trigger{background:rgba(255,184,0,.1);color:var(--orange)}
+.log-sql{font-family:'Courier New',monospace;font-size:11px;color:#d4d6e0;
+  word-break:break-all;line-height:1.4}
+.log-det{font-size:10px;color:var(--t2);margin-top:4px;padding-top:4px;
+  border-top:1px solid rgba(255,255,255,.03);line-height:1.4}
+.log-empty{text-align:center;color:var(--t3);font-size:12px;padding:40px 16px;line-height:1.7}
+
+/* SONG ROWS */
+.song-list{display:flex;flex-direction:column;gap:3px}
+.sr{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;
+  cursor:pointer;transition:background .15s;border:1px solid transparent}
+.sr:hover{background:rgba(255,255,255,.04)}
+.sr.playing{background:rgba(0,240,255,.05);border-color:rgba(0,240,255,.15)}
+.sr-num{width:18px;font-size:11px;color:var(--t3);text-align:center;flex-shrink:0}
+.sr.playing .sr-num{color:var(--cyan)}
+.sr-art{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;
+  justify-content:center;font-size:17px;flex-shrink:0}
+.sr-info{flex-grow:1;min-width:0}
+.sr-title{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr.playing .sr-title{color:var(--cyan)}
+.sr-artist{font-size:11px;color:var(--t2);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr-genre{font-size:9px;color:var(--t3);background:rgba(255,255,255,.04);
+  padding:2px 8px;border-radius:20px;white-space:nowrap;flex-shrink:0}
+.sr-dur{font-size:11px;color:var(--t3);white-space:nowrap;flex-shrink:0}
+.add-btn{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.06);
+  border:none;color:var(--t2);font-size:16px;cursor:pointer;display:flex;
+  align-items:center;justify-content:center;transition:all .15s;flex-shrink:0}
+.add-btn:hover{background:rgba(0,240,255,.12);color:var(--cyan)}
+.add-btn.rm:hover{background:rgba(255,0,85,.12);color:var(--red)}
+
+/* SEARCH PAGE */
+.search-wrap{position:relative;margin-bottom:18px}
+.s-icon{position:absolute;left:16px;top:50%;transform:translateY(-50%);font-size:17px;color:var(--t3)}
+#search-input{width:100%;background:rgba(255,255,255,.06);border:var(--glass);
+  border-radius:40px;padding:13px 18px 13px 46px;font-size:15px;color:var(--text);
+  font-family:inherit;outline:none;transition:all .2s}
+#search-input::placeholder{color:var(--t3)}
+#search-input:focus{border-color:rgba(0,240,255,.3);background:rgba(255,255,255,.08);
+  box-shadow:0 0 0 3px rgba(0,240,255,.06)}
+.chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;margin-bottom:18px;
+  -ms-overflow-style:none;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex-shrink:0;padding:6px 14px;border-radius:20px;border:var(--glass);
+  background:rgba(255,255,255,.04);color:var(--t2);font-size:12px;font-weight:600;
+  cursor:pointer;transition:all .15s;font-family:inherit}
+.chip:hover{background:rgba(255,255,255,.08);color:var(--text)}
+.chip.on{background:rgba(0,240,255,.1);border-color:rgba(0,240,255,.3);color:var(--cyan)}
+
+/* LIBRARY */
+.pl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-bottom:24px}
+.pl-card{background:var(--bg3);border:var(--glass);border-radius:16px;overflow:hidden;
+  cursor:pointer;transition:all .25s}
+.pl-card:hover{transform:translateY(-4px);border-color:rgba(0,240,255,.2);box-shadow:0 16px 40px rgba(0,0,0,.4)}
+.pl-card.on{border-color:var(--cyan);box-shadow:0 0 24px rgba(0,240,255,.15)}
+.pl-art{height:130px;display:flex;align-items:center;justify-content:center;font-size:50px}
+.pl-info{padding:12px 14px}
+.pl-name{font-weight:700;font-size:13px;margin-bottom:3px}
+.pl-meta{font-size:10px;color:var(--t2)}
+
+/* LAB */
+.lab-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:800px){.lab-grid{grid-template-columns:1fr}}
+.proc-card{background:var(--bg3);border:var(--glass);border-radius:16px;padding:18px;transition:border-color .2s}
+.proc-card.running{border-color:var(--cyan)}
+.proc-ttl{font-family:'Orbitron',sans-serif;font-size:10px;font-weight:700;color:var(--cyan);
+  margin-bottom:7px;letter-spacing:.5px}
+.proc-desc{font-size:12px;color:var(--t2);line-height:1.5;margin-bottom:14px}
+.proc-sel{background:rgba(0,0,0,.35);border:var(--glass);color:var(--text);
+  padding:8px 11px;border-radius:8px;font-size:12px;font-family:inherit;outline:none;
+  width:100%;margin-bottom:10px;cursor:pointer}
+.proc-chk{display:flex;align-items:center;gap:8px;margin-bottom:14px;
+  font-size:12px;color:var(--red);font-weight:600;cursor:pointer}
+.exec-btn{background:var(--grad);border:none;color:#fff;padding:10px 18px;border-radius:8px;
+  font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .2s}
+.exec-btn:hover{box-shadow:0 0 20px rgba(0,240,255,.35);transform:translateY(-1px)}
+.step-flow{display:flex;flex-direction:column;gap:11px}
+.flow-step{display:flex;align-items:flex-start;gap:11px;opacity:.25;transition:all .3s}
+.flow-step.on{opacity:1}
+.step-dot{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.08);
+  display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;
+  color:var(--t3);flex-shrink:0;margin-top:1px;transition:all .3s}
+.flow-step.on .step-dot{background:var(--cyan);color:#000;box-shadow:0 0 10px rgba(0,240,255,.5)}
+.flow-step.done .step-dot{background:var(--green);color:#000;box-shadow:0 0 10px rgba(0,255,102,.5)}
+.flow-step.fail .step-dot{background:var(--red);color:#fff;box-shadow:0 0 10px rgba(255,0,85,.5)}
+.step-ttl{font-size:12px;font-weight:700;margin-bottom:2px}
+.step-sub{font-size:11px;color:var(--t2);line-height:1.4}
+.result-box{margin-top:14px;padding:12px;border-radius:10px;font-size:12px;line-height:1.5;display:none}
+.result-box.show{display:block}
+.result-box.ok{background:rgba(0,255,102,.06);border:1px solid rgba(0,255,102,.2);color:var(--green)}
+.result-box.fail{background:rgba(255,0,85,.06);border:1px solid rgba(255,0,85,.2);color:var(--red)}
+
+/* SQL PAGE */
+.sql-tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px}
+.sql-tab{padding:7px 16px;border-radius:20px;border:var(--glass);background:rgba(255,255,255,.04);
+  color:var(--t2);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit}
+.sql-tab:hover{background:rgba(255,255,255,.07);color:var(--text)}
+.sql-tab.on{background:rgba(0,240,255,.1);border-color:rgba(0,240,255,.25);color:var(--cyan)}
+.term-box{background:#05060b;border:var(--glass);border-radius:12px;overflow:hidden;margin-bottom:14px}
+.term-hdr{background:#0b0c15;padding:9px 14px;display:flex;align-items:center;gap:7px;border-bottom:var(--glass)}
+.td{width:9px;height:9px;border-radius:50%}
+.td.r{background:#ff5f56}.td.y{background:#ffbd2e}.td.g{background:#27c93f}
+.term-lbl{margin-left:auto;font-family:'Orbitron',sans-serif;font-size:8px;color:var(--t3);letter-spacing:1px}
+#sql-ed{width:100%;height:100px;background:transparent;border:none;color:var(--cyan);
+  font-family:'Courier New',monospace;font-size:13px;padding:14px;resize:none;outline:none;line-height:1.5}
+.term-ftr{padding:9px 13px;background:#07080e;display:flex;justify-content:flex-end}
+.run-btn{background:var(--grad);border:none;color:#fff;padding:7px 16px;
+  border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .2s}
+.run-btn:hover{box-shadow:0 0 14px rgba(0,240,255,.35)}
+.tbl-wrap{border:var(--glass);border-radius:10px;overflow:auto;max-height:220px;background:#05060b}
+table.dbt{width:100%;border-collapse:collapse}
+table.dbt th{padding:9px 12px;text-align:left;font-size:10px;font-weight:600;color:var(--t2);
+  border-bottom:var(--glass);background:#05060b;position:sticky;top:0;text-transform:uppercase;
+  letter-spacing:.5px;white-space:nowrap}
+table.dbt td{padding:9px 12px;font-size:11px;border-bottom:1px solid rgba(255,255,255,.02);
+  max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.dbt tr:hover td{background:rgba(255,255,255,.02)}
+.sql-ok{font-size:12px;color:var(--green);margin-bottom:7px}
+.sql-err{background:rgba(255,0,85,.06);border:1px solid rgba(255,0,85,.2);
+  border-radius:8px;padding:11px 14px;font-size:12px;color:var(--red);font-family:'Courier New',monospace}
+
+/* STATS */
+.stats-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:11px;margin-bottom:18px}
+.stat-c{background:var(--bg3);border:var(--glass);border-radius:12px;padding:14px;border-left:3px solid var(--purple)}
+.stat-c.c{border-left-color:var(--cyan)}.stat-c.g{border-left-color:var(--green)}.stat-c.o{border-left-color:var(--orange)}
+.sv{font-size:26px;font-weight:800;margin:3px 0}.sl{font-size:10px;color:var(--t2);text-transform:uppercase;letter-spacing:.8px}.ss{font-size:9px;color:var(--t3);margin-top:3px}
+
+/* ADD POPUP */
+#popup{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:300;
+  display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.popup-box{background:#0d0e18;border:var(--glass);border-radius:20px;padding:22px;min-width:270px;
+  box-shadow:0 24px 60px rgba(0,0,0,.7)}
+.popup-ttl{font-weight:700;font-size:15px;margin-bottom:14px}
+.pp-btn{display:flex;align-items:center;gap:11px;width:100%;background:rgba(255,255,255,.04);
+  border:var(--glass);color:var(--text);padding:11px 14px;border-radius:10px;margin-bottom:7px;
+  cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;transition:all .15s;text-align:left}
+.pp-btn:hover{background:rgba(0,240,255,.08);border-color:rgba(0,240,255,.2)}
+.pp-cancel{width:100%;background:none;border:var(--glass);color:var(--t2);padding:9px;
+  border-radius:10px;cursor:pointer;font-family:inherit;font-size:13px;margin-top:3px;transition:background .15s}
+.pp-cancel:hover{background:rgba(255,255,255,.04)}
+
+.mb20{margin-bottom:20px}.mb12{margin-bottom:12px}
+.mt20{margin-top:20px}
+.empty-state{text-align:center;padding:50px 20px;color:var(--t3)}
+.empty-state .ei{font-size:44px;margin-bottom:14px}
+.empty-state .em{font-size:14px}.empty-state .es{font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="amb"></div>
+  <header id="topbar">
+    <div class="logo">
+      <span class="logo-glyph">⚡</span>
+      <span class="logo-text">SONICBASE</span>
+    </div>
+    <div class="topbar-r">
+      <span class="db-badge">● CONNECTED</span>
+      <button id="reset-btn" onclick="resetDB()">↺ Reset DB</button>
+    </div>
+  </header>
+  <main id="content"></main>
+  <div id="mini-player">
+    <div class="mp-art" id="mp-art"></div>
+    <div class="mp-info">
+      <div class="mp-title" id="mp-title">—</div>
+      <div class="mp-artist" id="mp-artist"></div>
+    </div>
+    <div class="mp-wave" id="mp-wave">
+      <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+      <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+    </div>
+    <button class="mp-btn" id="mp-btn" onclick="togglePlay()">⏸</button>
+  </div>
+  <nav id="bottom-nav">
+    <button class="nav-btn on" data-p="home" onclick="go('home')">
+      <span class="nav-ic">🏠</span><span class="nav-lbl">Home</span>
+    </button>
+    <button class="nav-btn" data-p="search" onclick="go('search')">
+      <span class="nav-ic">🔍</span><span class="nav-lbl">Search</span>
+    </button>
+    <button class="nav-btn" data-p="library" onclick="go('library')">
+      <span class="nav-ic">📚</span><span class="nav-lbl">Library</span>
+    </button>
+    <button class="nav-btn" data-p="lab" onclick="go('lab')">
+      <span class="nav-ic">🧪</span><span class="nav-lbl">Lab</span>
+    </button>
+    <button class="nav-btn" data-p="sql" onclick="go('sql')">
+      <span class="nav-ic">💻</span><span class="nav-lbl">SQL</span>
+    </button>
+  </nav>
+  <div id="popup" onclick="if(event.target===this)closePopup()">
+    <div class="popup-box">
+      <div class="popup-ttl">➕ Add to Playlist</div>
+      <div id="popup-inner"></div>
+      <button class="pp-cancel" onclick="closePopup()">Cancel</button>
+    </div>
+  </div>
+</div>
+<script>
+// ─────────────────────────────────────────
+// DATA
+// ─────────────────────────────────────────
+const SD=[
+  {id:1,title:'Get Lucky',album_id:1,dur:369,plays:142000,genre:'Disco/Funk'},
+  {id:2,title:'Instant Crush',album_id:1,dur:337,plays:98000,genre:'Synthpop'},
+  {id:3,title:'Lose Yourself to Dance',album_id:1,dur:353,plays:76000,genre:'Disco/Funk'},
+  {id:4,title:'Blinding Lights',album_id:2,dur:200,plays:250000,genre:'Synthwave'},
+  {id:5,title:'Save Your Tears',album_id:2,dur:215,plays:185000,genre:'Pop/R&B'},
+  {id:6,title:'After Hours',album_id:2,dur:361,plays:120000,genre:'Synthwave'},
+  {id:7,title:'Cornfield Chase',album_id:3,dur:126,plays:75000,genre:'Ambient'},
+  {id:8,title:'No Time for Caution',album_id:3,dur:242,plays:62000,genre:'Orchestral'},
+  {id:9,title:'Stay',album_id:3,dur:412,plays:45000,genre:'Orchestral'},
+  {id:10,title:'Morning Coffee',album_id:4,dur:180,plays:220000,genre:'Lo-Fi Chill'},
+  {id:11,title:'Sleepy Head',album_id:4,dur:154,plays:175000,genre:'Lo-Fi Chill'},
+  {id:12,title:'Nightcall',album_id:5,dur:258,plays:130000,genre:'Synthwave'},
+  {id:13,title:'Roadgame',album_id:5,dur:224,plays:69000,genre:'Synthwave'},
+];
+const ALBMS=[
+  {id:1,title:'Random Access Memories',art_id:1,year:2013},
+  {id:2,title:'After Hours',art_id:2,year:2020},
+  {id:3,title:'Interstellar OST',art_id:3,year:2014},
+  {id:4,title:'Chillhop Sessions',art_id:4,year:2021},
+  {id:5,title:'Outrun',art_id:5,year:2013},
+];
+const ARTS=[
+  {id:1,name:'Daft Punk',genre:'Electronic'},
+  {id:2,name:'The Weeknd',genre:'Pop/R&B'},
+  {id:3,name:'Hans Zimmer',genre:'Soundtrack'},
+  {id:4,name:'Lofi Girl',genre:'Lo-Fi Chill'},
+  {id:5,name:'Kavinsky',genre:'Synthwave'},
+];
+const ASTYLES={
+  1:{grad:'linear-gradient(135deg,#00f0ff,#7000ff)',e:'🤖',glow:'rgba(0,240,255,.38)'},
+  2:{grad:'linear-gradient(135deg,#ff0055,#7000ff)',e:'🌙',glow:'rgba(255,0,85,.38)'},
+  3:{grad:'linear-gradient(135deg,#00a8ff,#00ff66)',e:'🎼',glow:'rgba(0,168,255,.38)'},
+  4:{grad:'linear-gradient(135deg,#ff6b9d,#ffb800)',e:'☕',glow:'rgba(255,107,157,.38)'},
+  5:{grad:'linear-gradient(135deg,#4a0080,#00f0ff)',e:'🏎️',glow:'rgba(112,0,255,.38)'},
+};
+const GENRES=['All','Synthwave','Lo-Fi Chill','Disco/Funk','Pop/R&B','Orchestral','Ambient','Synthpop'];
+
+function ast(albumId){
+  const a=ALBMS.find(x=>x.id===albumId);
+  return ASTYLES[a?.art_id]||ASTYLES[1];
+}
+function artName(albumId){
+  const a=ALBMS.find(x=>x.id===albumId);
+  const ar=ARTS.find(x=>x.id===a?.art_id);
+  return ar?.name||'Unknown';
+}
+
+// ─────────────────────────────────────────
+// RDBMS ENGINE
+// ─────────────────────────────────────────
+class DB {
+  constructor(){
+    this._init();
+    this.logs=[];
+    this._subs=[];
+  }
+  _init(){
+    this.songs=JSON.parse(JSON.stringify(SD));
+    this.playlists=[
+      {id:1,name:'Retro Neon Vibes',desc:'Late night drives through a glassmorphic city.',uid:1,cnt:2,secs:458},
+      {id:2,name:'Study Beats',desc:'Maximum concentration ambient soundscapes.',uid:2,cnt:3,secs:460},
+    ];
+    this.pl_songs=[
+      {pid:1,sid:4},{pid:1,sid:12},
+      {pid:2,sid:7},{pid:2,sid:10},{pid:2,sid:11},
+    ];
+    this.users=[
+      {id:1,name:'python_papi',email:'papi@python.io',status:'Active'},
+      {id:2,name:'dj_nugget',email:'nugget@rdbms.org',status:'Active'},
+      {id:3,name:'synth_wave_fan',email:'synth@retro.net',status:'Active'},
+    ];
+    this.audit=[
+      {id:1,type:'INSERT_SONG',tbl:'playlist_songs',detail:'Track 4 added to PL 1',by:'TRIGGER',ts:'12:16'},
+      {id:2,type:'INSERT_SONG',tbl:'playlist_songs',detail:'Track 12 added to PL 1',by:'TRIGGER',ts:'12:17'},
+    ];
+  }
+  reset(){this._init();this.logs=[];this._notify()}
+  sub(cb){this._subs.push(cb);return()=>{this._subs=this._subs.filter(x=>x!==cb)}}
+  _notify(){this._subs.forEach(cb=>cb())}
+  _log(sql,ms,st,det=''){
+    this.logs.unshift({ts:new Date().toLocaleTimeString(),sql,ms:Math.round(ms*10)/10,st,det});
+    if(this.logs.length>50)this.logs.pop();
+    this._notify();
+  }
+
+  // VIEW 1: vw_trending_tracks
+  trending(){
+    return this.songs.map(s=>({...s,artist:artName(s.album_id)}))
+      .sort((a,b)=>b.plays-a.plays);
+  }
+
+  // VIEW 2: vw_playlist_directory
+  plDir(){
+    return this.playlists.map(p=>{
+      const u=this.users.find(x=>x.id===p.uid)||{name:'Unknown'};
+      const s=p.secs;
+      const fmt=[Math.floor(s/3600),Math.floor((s%3600)/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');
+      return {...p,owner:u.name,fmt};
+    });
+  }
+
+  plSongs(pid){
+    const ids=this.pl_songs.filter(x=>x.pid===pid).map(x=>x.sid);
+    return this.trending().filter(s=>ids.includes(s.id));
+  }
+
+  stats(){
+    return{songs:this.songs.length,playlists:this.playlists.length,
+      users:this.users.length,logs:this.audit.length,views:2,triggers:2};
+  }
+
+  // TRIGGER: trg_after_song_insert fires when we add to playlist
+  _triggerInsert(pl,s){
+    pl.cnt++;pl.secs+=s.dur;
+    this.audit.unshift({id:this.audit.length+1,type:'INSERT_SONG',
+      tbl:'playlist_songs',detail:`"${s.title}" → "${pl.name}"`,by:'TRIGGER',ts:new Date().toLocaleTimeString()});
+  }
+
+  // TRIGGER: trg_after_song_delete fires when we remove
+  _triggerDelete(pl,s){
+    pl.cnt=Math.max(0,pl.cnt-1);pl.secs=Math.max(0,pl.secs-s.dur);
+    this.audit.unshift({id:this.audit.length+1,type:'DELETE_SONG',
+      tbl:'playlist_songs',detail:`"${s.title}" ← "${pl.name}"`,by:'TRIGGER',ts:new Date().toLocaleTimeString()});
+  }
+
+  playSong(id){
+    const t=performance.now();
+    const s=this.songs.find(x=>x.id===id);
+    if(!s)return;
+    s.plays++;
+    this._log(`UPDATE songs SET play_count = play_count + 1 WHERE id = ${id};`,performance.now()-t,'commit',`Stream tick: "${s.title}" (${s.plays} plays)`);
+    this._notify();
+  }
+
+  // STORED PROCEDURE 1
+  sp_add_song(pid,sid){
+    const t=performance.now();
+    try{
+      const pl=this.playlists.find(x=>x.id===pid);
+      if(!pl)throw new Error('Playlist does not exist');
+      const s=this.songs.find(x=>x.id===sid);
+      if(!s)throw new Error('Song does not exist');
+      if(this.pl_songs.find(x=>x.pid===pid&&x.sid===sid))
+        throw new Error('UNIQUE CONSTRAINT: Song already in this playlist');
+      if(pl.cnt>=20)throw new Error('CHECK CONSTRAINT: Playlist at max capacity (20 songs)');
+      this.pl_songs.push({pid,sid});
+      this._triggerInsert(pl,s);
+      this._log(`INSERT INTO playlist_songs(playlist_id,song_id) VALUES(${pid},${sid});`,performance.now()-t,'commit',`✅ Trigger trg_after_song_insert fired — playlist stats updated`);
+      this._notify();
+      return{ok:true,msg:`"${s.title}" added to "${pl.name}"!`};
+    }catch(e){
+      this._log(`CALL sp_add_song_safely(${pid},${sid});`,performance.now()-t,'rollback',`❌ ${e.message}`);
+      return{ok:false,msg:e.message};
+    }
+  }
+
+  // STORED PROCEDURE 2
+  sp_merge(src,dst){
+    const t=performance.now();
+    try{
+      const spl=this.playlists.find(x=>x.id===src);
+      const dpl=this.playlists.find(x=>x.id===dst);
+      if(!spl||!dpl)throw new Error('One or both playlists not found');
+      const srcSids=this.pl_songs.filter(x=>x.pid===src).map(x=>x.sid);
+      let added=0,skipped=0;
+      srcSids.forEach(sid=>{
+        const r=this.sp_add_song(dst,sid);
+        r.ok?added++:skipped++;
+      });
+      this.audit.unshift({id:this.audit.length+1,type:'MERGE',tbl:'playlists',
+        detail:`PL#${src}→PL#${dst}: +${added} songs, ${skipped} skipped`,by:'sp_merge_playlists',ts:new Date().toLocaleTimeString()});
+      this._log(`CALL sp_merge_playlists(${src},${dst});`,performance.now()-t,'commit',`Merged: ${added} added, ${skipped} duplicates skipped`);
+      this._notify();
+      return{ok:true,msg:`Merge done! ${added} songs added, ${skipped} duplicates skipped.`};
+    }catch(e){
+      this._log(`CALL sp_merge_playlists(${src},${dst});`,performance.now()-t,'rollback',e.message);
+      return{ok:false,msg:e.message};
+    }
+  }
+
+  // TRANSACTION: cascade deactivation
+  tx_deactivate(uid,forceFail){
+    const t=performance.now();
+    try{
+      const u=this.users.find(x=>x.id===uid);
+      if(!u)throw new Error('User not found');
+      if(forceFail)throw new Error("CHECK CONSTRAINT: status='Banned' not in ('Active','Deactivated')");
+      u.status='Deactivated';
+      const ownedIds=this.playlists.filter(p=>p.uid===uid).map(p=>p.id);
+      this.playlists=this.playlists.filter(p=>p.uid!==uid);
+      this.pl_songs=this.pl_songs.filter(x=>!ownedIds.includes(x.pid));
+      this.audit.unshift({id:this.audit.length+1,type:'DEACTIVATE',tbl:'users',
+        detail:`User "${u.name}" deactivated, ${ownedIds.length} playlists purged`,by:'ADMIN',ts:new Date().toLocaleTimeString()});
+      this._log(`BEGIN; UPDATE users SET status='Deactivated' WHERE id=${uid}; DELETE FROM playlists WHERE user_id=${uid}; COMMIT;`,performance.now()-t,'commit',`User "${u.name}" safely deactivated`);
+      this._notify();
+      return{ok:true,msg:`User "${u.name}" deactivated. ${ownedIds.length} playlists removed.`};
+    }catch(e){
+      this._log(`BEGIN; ... ROLLBACK;`,performance.now()-t,'rollback',`ROLLBACK: ${e.message}`);
+      return{ok:false,msg:`ROLLBACK TRIGGERED: ${e.message}`};
+    }
+  }
+
+  removeFromPl(pid,sid){
+    const t=performance.now();
+    const s=this.songs.find(x=>x.id===sid);
+    const pl=this.playlists.find(x=>x.id===pid);
+    this.pl_songs=this.pl_songs.filter(x=>!(x.pid===pid&&x.sid===sid));
+    if(pl&&s){this._triggerDelete(pl,s);}
+    this._log(`DELETE FROM playlist_songs WHERE playlist_id=${pid} AND song_id=${sid};`,performance.now()-t,'commit','Trigger trg_after_song_delete fired');
+    this._notify();
+  }
+
+  execSQL(raw){
+    const t=performance.now();
+    const u=raw.trim().replace(/;$/,'').toUpperCase();
+    try{
+      let data;
+      if(u.includes('VW_TRENDING_TRACKS')||u.includes('FROM SONGS'))data=this.trending();
+      else if(u.includes('VW_PLAYLIST_DIRECTORY')||u.includes('FROM PLAYLISTS'))data=this.plDir();
+      else if(u.includes('FROM USERS'))data=this.users;
+      else if(u.includes('FROM AUDIT')||u.includes('AUDIT_LOG'))data=this.audit;
+      else if(u.includes('PLAYLIST_SONGS'))data=this.pl_songs;
+      else throw new Error('Supported: songs, playlists, users, audit_log, playlist_songs, vw_trending_tracks, vw_playlist_directory');
+      const headers=data.length?Object.keys(data[0]):[];
+      this._log(raw.trim(),performance.now()-t,'success',`${data.length} rows returned`);
+      return{ok:true,headers,data};
+    }catch(e){
+      this._log(raw.trim(),performance.now()-t,'rollback',e.message);
+      return{ok:false,err:e.message};
+    }
+  }
+}
+
+const db=new DB();
+
+// ─────────────────────────────────────────
+// APP STATE
+// ─────────────────────────────────────────
+let page='home',track=null,playing=false;
+let sq='',genre='All',plId=null;
+let sqlTbl='songs',sqlRes=null,sqlErr=null;
+let labState={lab:null,step:0,st:null,msg:''};
+let pendSid=null;
+
+const SQL_TPLS=[
+  {l:'Trending Tracks (View)',s:'SELECT * FROM vw_trending_tracks;'},
+  {l:'Playlist Directory (View)',s:'SELECT * FROM vw_playlist_directory;'},
+  {l:'All Users',s:'SELECT * FROM users;'},
+  {l:'Audit Log',s:'SELECT * FROM audit_log;'},
+  {l:'Playlist Songs',s:'SELECT * FROM playlist_songs;'},
+];
+
+// ─────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const fmtD=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+const fmtP=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?Math.round(n/1e3)+'K':n;
+const wb=(n=12)=>Array(n).fill('<div class="wb"></div>').join('');
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+
+// ─────────────────────────────────────────
+// MINI PLAYER
+// ─────────────────────────────────────────
+function updMP(){
+  const mp=document.getElementById('mini-player');
+  const ct=document.getElementById('content');
+  if(!track){mp.classList.remove('show');ct.classList.remove('with-player');return;}
+  mp.classList.add('show');ct.classList.add('with-player');
+  const st=ast(track.album_id);
+  document.getElementById('mp-art').style.background=st.grad;
+  document.getElementById('mp-art').textContent=st.e;
+  document.getElementById('mp-title').textContent=track.title;
+  document.getElementById('mp-artist').textContent=artName(track.album_id);
+  document.getElementById('mp-wave').className=`mp-wave${playing?' on':''}`;
+  document.getElementById('mp-btn').textContent=playing?'⏸':'▶';
+}
+
+function togglePlay(){
+  if(!track)return;
+  playing=!playing;
+  updMP();
+  render();
+}
+
+// ─────────────────────────────────────────
+// PLAY
+// ─────────────────────────────────────────
+function play(id){
+  track=db.songs.find(s=>s.id===id);
+  playing=true;
+  db.playSong(id);
+  updMP();
+  render();
+}
+
+// ─────────────────────────────────────────
+// POPUP
+// ─────────────────────────────────────────
+function openAdd(sid){
+  pendSid=sid;
+  const pls=db.plDir();
+  document.getElementById('popup-inner').innerHTML=pls.map(p=>
+    `<button class="pp-btn" onclick="addToPl(${p.id})">📁 <span>${esc(p.name)}</span><span style="margin-left:auto;font-size:10px;color:var(--t3)">${p.cnt} songs</span></button>`
+  ).join('');
+  document.getElementById('popup').style.display='flex';
+}
+function addToPl(pid){
+  if(!pendSid)return;
+  const r=db.sp_add_song(pid,pendSid);
+  closePopup();
+  if(!r.ok)alert('⚠️ RDBMS Blocked:\n'+r.msg);
+  else render();
+}
+function closePopup(){document.getElementById('popup').style.display='none';pendSid=null;}
+
+// ─────────────────────────────────────────
+// RESET
+// ─────────────────────────────────────────
+function resetDB(){
+  if(!confirm('Reset the entire database to initial state?'))return;
+  db.reset();track=null;playing=false;plId=null;labState={lab:null,step:0,st:null,msg:''};
+  sqlRes=null;sqlErr=null;updMP();render();
+}
+
+// ─────────────────────────────────────────
+// NAVIGATION
+// ─────────────────────────────────────────
+function go(p){
+  page=p;sq='';genre='All';sqlRes=null;sqlErr=null;
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+  render();
+}
+
+// ─────────────────────────────────────────
+// SONG ROW HTML
+// ─────────────────────────────────────────
+function srHTML(s,idx,removable,pid){
+  const st=ast(s.album_id);
+  const isP=track?.id===s.id&&playing;
+  return`<div class="sr${isP?' playing':''}" onclick="play(${s.id})">
+    <div class="sr-num">${isP?'♫':idx+1}</div>
+    <div class="sr-art" style="background:${st.grad}">${st.e}</div>
+    <div class="sr-info">
+      <div class="sr-title">${esc(s.title)}</div>
+      <div class="sr-artist">${esc(s.artist||artName(s.album_id))}</div>
+    </div>
+    <div class="sr-genre">${esc(s.genre)}</div>
+    <div class="sr-dur">${fmtD(s.dur)}</div>
+    ${removable&&pid
+      ?`<button class="add-btn rm" onclick="event.stopPropagation();rmFromPl(${pid},${s.id})" title="Remove">✕</button>`
+      :`<button class="add-btn" onclick="event.stopPropagation();openAdd(${s.id})" title="Add to playlist">+</button>`}
+  </div>`;
+}
+
+function rmFromPl(pid,sid){db.removeFromPl(pid,sid);render();}
+
+// ─────────────────────────────────────────
+// REC CARD HTML (Square, Spotify-style)
+// ─────────────────────────────────────────
+function rcHTML(s){
+  const st=ast(s.album_id);
+  return`<div class="rec-card" onclick="play(${s.id})">
+    <div class="rec-art" style="background:${st.grad};box-shadow:0 4px 20px ${st.glow}">
+      <span>${st.e}</span>
+      <div class="rec-overlay"><button class="rec-overlay-btn">▶</button></div>
+    </div>
+    <div class="rec-title">${esc(s.title)}</div>
+    <div class="rec-meta">${esc(s.artist||artName(s.album_id))} · ${fmtP(s.plays)}</div>
+  </div>`;
+}
+
+// ─────────────────────────────────────────
+// LOG HTML
+// ─────────────────────────────────────────
+function logHTML(){
+  if(!db.logs.length)return`<div class="log-empty">⚡ Play songs, add to playlists, or run transactions to watch live SQL stream here...</div>`;
+  return db.logs.slice(0,25).map(l=>`
+    <div class="log-entry">
+      <div class="log-top"><span class="log-ts">${l.ts} (${l.ms}ms)</span><span class="log-st ${l.st}">${l.st.toUpperCase()}</span></div>
+      <div class="log-sql">${esc(l.sql)}</div>
+      ${l.det?`<div class="log-det">${esc(l.det)}</div>`:''}
+    </div>`).join('');
+}
+
+// ─────────────────────────────────────────
+// PAGE: HOME
+// ─────────────────────────────────────────
+function pgHome(){
+  const tracks=db.trending();
+  const ct=track?db.songs.find(s=>s.id===track.id):null;
+  const st=ct?ast(ct.album_id):null;
+  const on=playing&&ct;
+  return`<div class="page">
+    <div class="home-grid">
+      <div>
+        <div class="np-banner">
+          <div class="np-art" style="background:${st?st.grad:'linear-gradient(135deg,#1a1b2e,#0c0d18)'}">${ct?st.e:'🎵'}</div>
+          <div class="np-info">
+            <div class="np-lbl">${on?'● NOW STREAMING':'SELECT A TRACK TO PLAY'}</div>
+            <div class="np-title">${ct?esc(ct.title):'Welcome to SonicBase'}</div>
+            <div class="np-artist">${ct?esc(artName(ct.album_id)):'Your transparent, SQL-powered music engine'}</div>
+            <div class="big-wave${on?' on':''}">${wb(12)}</div>
+          </div>
+        </div>
+        <div class="mb20">
+          <div class="sec-title">🔮 Recommended For You <span class="bdg b-p">PYTHON ENGINE</span></div>
+          <div class="recs-row">${tracks.slice(0,8).map(s=>rcHTML(s)).join('')}</div>
+        </div>
+        <div>
+          <div class="sec-title">📊 Trending Tracks <span class="bdg b-c">RDBMS VIEW</span></div>
+          <div class="gc" style="padding:8px">
+            <div class="song-list">${tracks.slice(0,10).map((s,i)=>srHTML(s,i,false,null)).join('')}</div>
+          </div>
+        </div>
+      </div>
+      <div class="log-col">
+        <div class="log-hdr"><div class="pulse"></div><div class="log-ttl">DBMS LIVE QUERY LOG</div></div>
+        <div class="log-body">${logHTML()}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ─────────────────────────────────────────
+// PAGE: SEARCH
+// ─────────────────────────────────────────
+function pgSearch(){
+  let tracks=db.trending();
+  if(sq.trim()){
+    const q=sq.toLowerCase();
+    tracks=tracks.filter(s=>s.title.toLowerCase().includes(q)||
+      artName(s.album_id).toLowerCase().includes(q)||s.genre.toLowerCase().includes(q));
+  }
+  if(genre!=='All')tracks=tracks.filter(s=>s.genre===genre);
+  return`<div class="page">
+    <div class="sec-title mb20">🔍 Search Your Library</div>
+    <div class="search-wrap">
+      <span class="s-icon">🔍</span>
+      <input id="search-input" type="text" placeholder="Search songs, artists, genres..." value="${esc(sq)}" oninput="doSearch(this.value)" autofocus>
+    </div>
+    <div class="chips">
+      ${GENRES.map(g=>`<button class="chip${genre===g?' on':''}" onclick="setGenre('${g}')">${g}</button>`).join('')}
+    </div>
+    <div class="sec-title">${tracks.length} result${tracks.length!==1?'s':''}</div>
+    ${tracks.length?`
+      <div class="mb20"><div class="recs-row">${tracks.slice(0,6).map(s=>rcHTML(s)).join('')}</div></div>
+      <div class="gc" style="padding:8px"><div class="song-list">${tracks.map((s,i)=>srHTML(s,i,false,null)).join('')}</div></div>
+    `:`<div class="empty-state"><div class="ei">🔭</div><div class="em">No tracks found</div><div class="es">Try a different keyword or genre</div></div>`}
+  </div>`;
+}
+
+function doSearch(v){sq=v;render();}
+function setGenre(g){genre=g;render();}
+
+// ─────────────────────────────────────────
+// PAGE: LIBRARY
+// ─────────────────────────────────────────
+const PLSTYLES=[
+  {grad:'linear-gradient(135deg,#7000ff,#00f0ff)',e:'🌃'},
+  {grad:'linear-gradient(135deg,#ff6b9d,#ffb800)',e:'📖'},
+];
+function pgLibrary(){
+  const pls=db.plDir();
+  const active=plId?pls.find(p=>p.id===plId):null;
+  const songs=plId?db.plSongs(plId):[];
+  return`<div class="page">
+    <div class="sec-title mb20">📚 Your Library</div>
+    <div class="pl-grid">
+      ${pls.map((p,i)=>{const s=PLSTYLES[i%PLSTYLES.length];return`
+        <div class="pl-card${plId===p.id?' on':''}" onclick="selPl(${p.id})">
+          <div class="pl-art" style="background:${s.grad}"><span>${s.e}</span></div>
+          <div class="pl-info">
+            <div class="pl-name">${esc(p.name)}</div>
+            <div class="pl-meta">${p.cnt} songs · ${p.fmt} · ${esc(p.owner)}</div>
+            <div style="font-size:10px;color:var(--t3);margin-top:3px">${esc(p.desc||'')}</div>
+          </div>
+        </div>`;}).join('')}
+    </div>
+    ${active?`
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+        <div class="sec-title" style="margin-bottom:0">Songs in "${esc(active.name)}" <span class="bdg b-c">${active.cnt}</span></div>
+        <button class="btn-gl" onclick="selPl(null)">✕ Close</button>
+      </div>
+      <div class="gc" style="padding:8px">
+        ${songs.length
+          ?`<div class="song-list">${songs.map((s,i)=>srHTML(s,i,true,plId)).join('')}</div>`
+          :`<div class="empty-state"><div class="ei">📭</div><div class="em">Playlist is empty</div><div class="es">Use + buttons on songs to add tracks here</div></div>`}
+      </div>
+    `:`<div class="empty-state"><div class="ei">👆</div><div class="em">Click a playlist to view its songs</div></div>`}
+  </div>`;
+}
+function selPl(id){plId=id;render();}
+
+// ─────────────────────────────────────────
+// PAGE: LAB
+// ─────────────────────────────────────────
+function pgLab(){
+  const L=labState;
+  const stats=db.stats();
+
+  function sClass(n){
+    if(!L.lab)return'';
+    if(L.step>n+1)return L.st==='fail'&&L.step===n+1?'on fail':'on done';
+    if(L.step===n+1)return L.st==='fail'?'on fail':'on';
+    return'';
+  }
+
+  const steps=[
+    {t:'BEGIN TRANSACTION;',s:'Journal created. Locks acquired on rows.'},
+    {t:'VALIDATE CONSTRAINTS',s:'Check uniqueness (PK), capacity (CHECK ≤20), existence.'},
+    {t:'EXECUTE MODIFICATIONS + TRIGGERS',s:'Rows inserted/updated. Triggers fire automatically.'},
+  ];
+
+  return`<div class="page">
+    <div class="sec-title mb20">🧪 ACID Transaction Laboratory</div>
+    <div class="stats-g">
+      <div class="stat-c c"><div class="sl">Active Views</div><div class="sv">2</div><div class="ss">trending + directory</div></div>
+      <div class="stat-c"><div class="sl">Triggers</div><div class="sv">2</div><div class="ss">insert + delete auto</div></div>
+      <div class="stat-c g"><div class="sl">Procedures</div><div class="sv">2</div><div class="ss">add + merge</div></div>
+      <div class="stat-c o"><div class="sl">Audit Entries</div><div class="sv">${stats.logs}</div><div class="ss">total logged events</div></div>
+    </div>
+    <div class="lab-grid">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <!-- PROC 1 -->
+        <div class="proc-card${L.lab==='add'?' running':''}">
+          <div class="proc-ttl">PROCEDURE 1 — sp_add_song_safely</div>
+          <div class="proc-desc">Validates uniqueness (composite PK), playlist capacity (≤20 via CHECK), then inserts atomically. Fires trg_after_song_insert on success.</div>
+          <select class="proc-sel" id="add-pl"><option value="1">📁 Retro Neon Vibes (PL 1)</option><option value="2">📁 Study Beats (PL 2)</option></select>
+          <select class="proc-sel" id="add-sg">
+            <option value="8">🎵 No Time for Caution (NEW)</option>
+            <option value="4">🎵 Blinding Lights (DUPLICATE in PL1!)</option>
+            <option value="1">🎵 Get Lucky</option>
+            <option value="5">🎵 Save Your Tears</option>
+          </select>
+          <button class="exec-btn" onclick="runAdd()">▶ Execute Procedure</button>
+        </div>
+        <!-- PROC 2 -->
+        <div class="proc-card${L.lab==='merge'?' running':''}">
+          <div class="proc-ttl">PROCEDURE 2 — sp_merge_playlists</div>
+          <div class="proc-desc">Atomically copies unique songs from source to target. Skips duplicates. Each addition fires the insert trigger.</div>
+          <select class="proc-sel" id="mg-s"><option value="1">Source: Retro Neon Vibes</option><option value="2">Source: Study Beats</option></select>
+          <select class="proc-sel" id="mg-d"><option value="2">Target: Study Beats</option><option value="1">Target: Retro Neon Vibes</option></select>
+          <button class="exec-btn" onclick="runMerge()">▶ Execute Procedure</button>
+        </div>
+        <!-- TX DEACTIVATE -->
+        <div class="proc-card${L.lab==='dec'?' running':''}">
+          <div class="proc-ttl" style="color:var(--orange)">TRANSACTION — tx_cascade_deactivation</div>
+          <div class="proc-desc">Deactivates user &amp; purges playlists atomically. Check "Force Failure" to trigger a CHECK CONSTRAINT violation and watch ROLLBACK!</div>
+          <select class="proc-sel" id="dc-u"><option value="3">synth_wave_fan (ID 3)</option><option value="1">python_papi (ID 1)</option><option value="2">dj_nugget (ID 2)</option></select>
+          <label class="proc-chk"><input type="checkbox" id="dc-fail"> ⚠️ Force Failure (triggers ROLLBACK)</label>
+          <button class="exec-btn" onclick="runDec()" style="background:var(--orange)">▶ Execute Transaction</button>
+        </div>
+      </div>
+
+      <!-- STEP VISUALIZER -->
+      <div class="gc">
+        <div class="sec-title" style="margin-bottom:18px">⚡ ACID Atomicity Visualizer</div>
+        ${L.lab?`
+          <div class="step-flow">
+            ${steps.map((s,i)=>`
+              <div class="flow-step${L.step>i?' on':''}${L.step>i+1&&L.st!=='fail'?' done':''}${L.step===i+1&&L.st==='fail'?' fail':''}">
+                <div class="step-dot">${L.step>i+1&&L.st!=='fail'?'✓':L.step===i+1&&L.st==='fail'?'✗':i+1}</div>
+                <div><div class="step-ttl">${s.t}</div><div class="step-sub">${s.s}</div></div>
+              </div>`).join('')}
+            ${L.step>=4&&L.st==='ok'?`<div class="flow-step on done"><div class="step-dot">✓</div><div><div class="step-ttl" style="color:var(--green)">COMMIT;</div><div class="step-sub">All changes persisted. Locks released.</div></div></div>`:''}
+            ${L.step>=4&&L.st==='fail'?`<div class="flow-step on fail"><div class="step-dot">✗</div><div><div class="step-ttl" style="color:var(--red)">ROLLBACK;</div><div class="step-sub">Exception caught! All edits reverted. DB state preserved!</div></div></div>`:''}
+          </div>
+          <div class="result-box${L.msg?' show':''} ${L.st==='ok'?'ok':'fail'}">
+            <strong>${L.st==='ok'?'✅ COMMITTED':'❌ ROLLED BACK'}:</strong> ${esc(L.msg)}
+          </div>
+        `:`<div class="empty-state"><div class="ei">⚡</div><div class="em">Execute a procedure or transaction to see the ACID pipeline animate here</div></div>`}
+      </div>
+    </div>
+  </div>`;
+}
+
+async function runAdd(){
+  const pid=+document.getElementById('add-pl').value;
+  const sid=+document.getElementById('add-sg').value;
+  labState={lab:'add',step:1,st:null,msg:''};render();
+  await delay(450);labState.step=2;render();
+  await delay(550);labState.step=3;render();
+  await delay(450);
+  const r=db.sp_add_song(pid,sid);
+  labState.step=4;labState.st=r.ok?'ok':'fail';labState.msg=r.msg;render();
+}
+async function runMerge(){
+  const s=+document.getElementById('mg-s').value;
+  const d=+document.getElementById('mg-d').value;
+  if(s===d){alert('Source and target must be different!');return;}
+  labState={lab:'merge',step:1,st:null,msg:''};render();
+  await delay(450);labState.step=2;render();
+  await delay(650);labState.step=3;render();
+  await delay(500);
+  const r=db.sp_merge(s,d);
+  labState.step=4;labState.st=r.ok?'ok':'fail';labState.msg=r.msg;render();
+}
+async function runDec(){
+  const uid=+document.getElementById('dc-u').value;
+  const fail=document.getElementById('dc-fail').checked;
+  labState={lab:'dec',step:1,st:null,msg:''};render();
+  await delay(450);labState.step=2;render();
+  await delay(600);labState.step=3;render();
+  await delay(500);
+  const r=db.tx_deactivate(uid,fail);
+  labState.step=4;labState.st=r.ok?'ok':'fail';labState.msg=r.msg;render();
+}
+
+// ─────────────────────────────────────────
+// PAGE: SQL
+// ─────────────────────────────────────────
+function pgSQL(){
+  let tblData=[];
+  if(sqlTbl==='songs')tblData=db.trending();
+  else if(sqlTbl==='playlists')tblData=db.plDir();
+  else if(sqlTbl==='users')tblData=db.users;
+  else if(sqlTbl==='audit_log')tblData=db.audit;
+  else if(sqlTbl==='playlist_songs')tblData=db.pl_songs;
+  const hdrs=tblData.length?Object.keys(tblData[0]):[];
+  const stats=db.stats();
+
+  return`<div class="page">
+    <div class="stats-g">
+      <div class="stat-c c"><div class="sl">Catalog Songs</div><div class="sv">${stats.songs}</div><div class="ss">indexed tracks</div></div>
+      <div class="stat-c"><div class="sl">Active Views</div><div class="sv">${stats.views}</div><div class="ss">SQL-queryable</div></div>
+      <div class="stat-c g"><div class="sl">Triggers</div><div class="sv">${stats.triggers}</div><div class="ss">auto-fire on change</div></div>
+      <div class="stat-c o"><div class="sl">Audit Logs</div><div class="sv">${stats.logs}</div><div class="ss">events recorded</div></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px">
+      <div>
+        <div class="sec-title mb12">💻 SQL Query Terminal</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:11px">
+          ${SQL_TPLS.map((t,i)=>`<button class="btn-gl" onclick="loadTpl(${i})">📋 ${t.l}</button>`).join('')}
+        </div>
+        <div class="term-box">
+          <div class="term-hdr">
+            <div class="td r"></div><div class="td y"></div><div class="td g"></div>
+            <span class="term-lbl">QUERY_EDITOR.SQL</span>
+          </div>
+          <textarea id="sql-ed" spellcheck="false">SELECT * FROM vw_trending_tracks LIMIT 5;</textarea>
+          <div class="term-ftr"><button class="run-btn" onclick="runSQL()">▶ Execute</button></div>
+        </div>
+        ${sqlErr?`<div class="sql-err">⚠️ ${esc(sqlErr)}</div>`:''}
+        ${sqlRes?`
+          <div class="sql-ok">✓ ${sqlRes.data.length} rows returned</div>
+          <div class="tbl-wrap">
+            <table class="dbt">
+              <thead><tr>${sqlRes.headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead>
+              <tbody>${sqlRes.data.slice(0,40).map(r=>`<tr>${sqlRes.headers.map(h=>`<td>${esc(r[h])}</td>`).join('')}</tr>`).join('')}</tbody>
+            </table>
+          </div>
+        `:''}
+      </div>
+      <div>
+        <div class="sec-title mb12">📋 Table Browser</div>
+        <div class="sql-tabs">
+          ${['songs','playlists','users','audit_log','playlist_songs'].map(t=>`
+            <button class="sql-tab${sqlTbl===t?' on':''}" onclick="swTbl('${t}')">${t}</button>`).join('')}
+        </div>
+        <div class="tbl-wrap">
+          ${tblData.length?`<table class="dbt">
+            <thead><tr>${hdrs.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead>
+            <tbody>${tblData.map(r=>`<tr>${hdrs.map(h=>`<td>${esc(r[h])}</td>`).join('')}</tr>`).join('')}</tbody>
+          </table>`:`<div style="padding:40px;text-align:center;color:var(--t3)">No data</div>`}
+        </div>
+        <div style="margin-top:7px;font-size:10px;color:var(--t3)">${tblData.length} rows in ${sqlTbl}</div>
+      </div>
+    </div>
+
+    <div class="sec-title" style="margin:26px 0 14px">🗺️ Entity-Relationship Schema</div>
+    <div class="gc" style="overflow-x:auto">
+      <svg width="840" height="270" viewBox="0 0 840 270" style="display:block;margin:0 auto">
+        <defs>
+          <linearGradient id="lg1" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#00f0ff" stop-opacity=".8"/>
+            <stop offset="100%" stop-color="#7000ff" stop-opacity=".5"/>
+          </linearGradient>
+        </defs>
+        <line x1="165" y1="58" x2="290" y2="58" stroke="#00f0ff" stroke-width="1.5" stroke-dasharray="4 2" opacity=".5"/>
+        <line x1="165" y1="190" x2="290" y2="190" stroke="#00f0ff" stroke-width="1.5" opacity=".5"/>
+        <line x1="450" y1="190" x2="490" y2="190" stroke="#00f0ff" stroke-width="1.5" opacity=".5"/>
+        <line x1="450" y1="58" x2="490" y2="58" stroke="#7000ff" stroke-width="1.5" opacity=".6"/>
+        <line x1="570" y1="148" x2="570" y2="100" stroke="#7000ff" stroke-width="1.5" opacity=".6"/>
+        <text x="174" y="53" fill="#00f0ff" font-size="9">1</text><text x="278" y="53" fill="#00f0ff" font-size="9">∞</text>
+        <text x="174" y="185" fill="#00f0ff" font-size="9">1</text><text x="278" y="185" fill="#00f0ff" font-size="9">∞</text>
+        <!-- USERS -->
+        <g transform="translate(5,8)"><rect width="160" height="92" rx="7" fill="#0d0e18" stroke="#00f0ff" stroke-width="1" opacity=".9"/>
+        <rect width="160" height="23" rx="7" fill="rgba(0,240,255,0.08)"/>
+        <text x="9" y="15" fill="#fff" font-size="10" font-weight="700">👤 users</text>
+        <text x="9" y="37" fill="#00f0ff" font-size="9">🔑 id [PK SERIAL]</text>
+        <text x="9" y="52" fill="#e0e2e5" font-size="9">username VARCHAR UNIQUE</text>
+        <text x="9" y="67" fill="#e0e2e5" font-size="9">email VARCHAR(100)</text>
+        <text x="9" y="82" fill="#8a8d9a" font-size="8">status CHECK(Active|Deact)</text></g>
+        <!-- PLAYLISTS -->
+        <g transform="translate(290,8)"><rect width="160" height="112" rx="7" fill="#0d0e18" stroke="#00f0ff" stroke-width="1" opacity=".9"/>
+        <rect width="160" height="23" rx="7" fill="rgba(0,240,255,0.08)"/>
+        <text x="9" y="15" fill="#fff" font-size="10" font-weight="700">📁 playlists</text>
+        <text x="9" y="37" fill="#00f0ff" font-size="9">🔑 id [PK]</text>
+        <text x="9" y="52" fill="#8a8d9a" font-size="9">🔗 user_id [FK→users.id]</text>
+        <text x="9" y="67" fill="#e0e2e5" font-size="9">name VARCHAR(100)</text>
+        <text x="9" y="82" fill="#00ff66" font-size="9">song_count [AUTO TRIGGER]</text>
+        <text x="9" y="97" fill="#00ff66" font-size="9">total_duration [AUTO TRIGGER]</text></g>
+        <!-- PLAYLIST_SONGS -->
+        <g transform="translate(490,8)"><rect width="160" height="88" rx="7" fill="#0d0e18" stroke="#7000ff" stroke-width="1.5" opacity=".9"/>
+        <rect width="160" height="23" rx="7" fill="rgba(112,0,255,0.15)"/>
+        <text x="9" y="15" fill="#fff" font-size="10" font-weight="700">🔗 playlist_songs</text>
+        <text x="9" y="37" fill="#a855f7" font-size="9">🔑🔗 playlist_id [PK,FK]</text>
+        <text x="9" y="52" fill="#a855f7" font-size="9">🔑🔗 song_id [PK,FK]</text>
+        <text x="9" y="67" fill="#8a8d9a" font-size="9">added_at TIMESTAMP</text></g>
+        <!-- ARTISTS -->
+        <g transform="translate(5,150)"><rect width="160" height="88" rx="7" fill="#0d0e18" stroke="#00f0ff" stroke-width="1" opacity=".9"/>
+        <rect width="160" height="23" rx="7" fill="rgba(0,240,255,0.08)"/>
+        <text x="9" y="15" fill="#fff" font-size="10" font-weight="700">🎤 artists</text>
+        <text x="9" y="37" fill="#00f0ff" font-size="9">🔑 id [PK]</text>
+        <text x="9" y="52" fill="#e0e2e5" font-size="9">name VARCHAR(100)</text>
+        <text x="9" y="67" fill="#e0e2e5" font-size="9">genre VARCHAR(50)</text></g>
+        <!-- ALBUMS -->
+        <g transform="translate(290,150)"><rect width="160" height="88" rx="7" fill="#0d0e18" stroke="#00f0ff" stroke-width="1" opacity=".9"/>
+        <rect width="160" height="23" rx="7" fill="rgba(0,240,255,0.08)"/>
+        <text x="9" y="15" fill="#fff" font-size="10" font-weight="700">💿 albums</text>
+        <text x="9" y="37" fill="#00f0ff" font-size="9">🔑 id [PK]</text>
+        <text x="9" y="52" fill="#8a8d9a" font-size="9">🔗 artist_id [FK→artists.id]</text>
+        <text x="9" y="67" fill="#e0e2e5" font-size="9">title, release_year</text></g>
+        <!-- SONGS -->
+        <g transform="translate(490,150)"><rect width="160" height="108" rx="7" fill="#0d0e18" stroke="#00f0ff" stroke-width="1" opacity=".9"/>
+        <rect width="160" height="23" rx="7" fill="rgba(0,240,255,0.08)"/>
+        <text x="9" y="15" fill="#fff" font-size="10" font-weight="700">🎶 songs</text>
+        <text x="9" y="37" fill="#00f0ff" font-size="9">🔑 id [PK]</text>
+        <text x="9" y="52" fill="#8a8d9a" font-size="9">🔗 album_id [FK→albums.id]</text>
+        <text x="9" y="67" fill="#e0e2e5" font-size="9">title, duration_seconds</text>
+        <text x="9" y="82" fill="#e0e2e5" font-size="9">genre, play_count</text></g>
+        <!-- AUDIT LOG -->
+        <g transform="translate(680,8)"><rect width="150" height="98" rx="7" fill="#0d0e18" stroke="#ffb800" stroke-width="1" opacity=".9"/>
+        <rect width="150" height="23" rx="7" fill="rgba(255,184,0,0.08)"/>
+        <text x="9" y="15" fill="#fff" font-size="10" font-weight="700">📜 audit_log</text>
+        <text x="9" y="37" fill="#ffb800" font-size="9">🔑 id [PK]</text>
+        <text x="9" y="52" fill="#e0e2e5" font-size="9">action_type VARCHAR(20)</text>
+        <text x="9" y="67" fill="#e0e2e5" font-size="9">details TEXT</text>
+        <text x="9" y="82" fill="#8a8d9a" font-size="8">executed_by (TRIGGER/PROC)</text></g>
+      </svg>
+    </div>
+  </div>`;
+}
+
+const SQL_ED_VAL=['SELECT * FROM vw_trending_tracks LIMIT 5;'];
+function loadTpl(i){SQL_ED_VAL[0]=SQL_TPLS[i].s;const e=document.getElementById('sql-ed');if(e)e.value=SQL_ED_VAL[0];}
+function runSQL(){
+  const v=document.getElementById('sql-ed')?.value||SQL_ED_VAL[0];
+  SQL_ED_VAL[0]=v;
+  const r=db.execSQL(v);
+  if(r.ok){sqlRes=r;sqlErr=null;}else{sqlErr=r.err;sqlRes=null;}
+  render();
+  setTimeout(()=>{const e=document.getElementById('sql-ed');if(e)e.value=v;},0);
+}
+function swTbl(t){sqlTbl=t;render();}
+
+// ─────────────────────────────────────────
+// MAIN RENDER
+// ─────────────────────────────────────────
+function render(){
+  const c=document.getElementById('content');
+  if(!c)return;
+  if(page==='home')c.innerHTML=pgHome();
+  else if(page==='search')c.innerHTML=pgSearch();
+  else if(page==='library')c.innerHTML=pgLibrary();
+  else if(page==='lab')c.innerHTML=pgLab();
+  else if(page==='sql')c.innerHTML=pgSQL();
+}
+
+// Subscribe to DB changes for reactive updates
+db.sub(()=>{render();updMP();});
+
+// Boot
+render();
+updMP();
+</script>
+</body>
+</html>
