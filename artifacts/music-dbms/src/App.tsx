@@ -259,12 +259,7 @@ export default function App() {
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--t2)" strokeWidth="2" strokeLinecap="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
           <div className="logo">
-            <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
-              <circle cx="16" cy="16" r="14" stroke="url(#zg2)" strokeWidth="2.5"/>
-              <path d="M10 20L16 8l6 12" stroke="url(#zg2)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
-              <circle cx="16" cy="20" r="2.5" fill="url(#zg2)"/>
-              <defs><linearGradient id="zg2" x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse"><stop stopColor="#00CFFF"/><stop offset="1" stopColor="#FFE000"/></linearGradient></defs>
-            </svg>
+            <img src="/logo.jpeg" alt="logo" className="logo-img" />
             <span className="logo-text">ZERA</span>
           </div>
           {/* Recently played pills — fill blank space */}

@@ -41,6 +41,7 @@ body{
   justify-content:space-between;padding:0 20px;
 }
 .logo{display:flex;align-items:center;gap:10px}
+.logo-img{width:42px;height:42px;object-fit:contain;filter:drop-shadow(0 0 8px rgba(0,207,255,0.5));flex-shrink:0}
 .logo-glyph{font-size:22px}
 .logo-text{
   font-family:'Orbitron',sans-serif;font-weight:900;font-size:16px;
