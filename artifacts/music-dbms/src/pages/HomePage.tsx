@@ -6,10 +6,11 @@ interface Props {
   db: DatabaseEngine;
   currentTrack: Song | null;
   isPlaying: boolean;
-  onPlay: (song: Song) => void;
+  onPlay: (song: Song, queue?: Song[]) => void;
   onAddToPlaylist: (songId: number) => void;
   onLike: (songId: number) => void;
   likedIds: Set<number>;
+  onOpenPlaylist: (id: number) => void;
 }
 
 function AlbumArt({ albumId, size = 146, radius = 16 }: { albumId: number; size?: number; radius?: number }) {
@@ -28,7 +29,7 @@ function fmtDaily(n: number) {
   return n + '/day';
 }
 
-export default function HomePage({ db, currentTrack, isPlaying, onPlay, onAddToPlaylist, onLike, likedIds }: Props) {
+export default function HomePage({ db, currentTrack, isPlaying, onPlay, onAddToPlaylist, onLike, likedIds, onOpenPlaylist }: Props) {
   const tracks = db.getSongs();
   const recentlyPlayed = db.getRecentlyPlayed();
   const likedSongs = db.getLikedSongs();
@@ -53,7 +54,7 @@ export default function HomePage({ db, currentTrack, isPlaying, onPlay, onAddToP
         {topPlaylists.map(pl => {
           const thumbs = pl.songs.slice(0, 4).map(s => getAlbumArt(s.album_id)).filter(Boolean);
           return (
-            <div key={pl.id} className="quick-pl-card">
+            <div key={pl.id} className="quick-pl-card" onClick={() => { if (pl.id !== -1) onOpenPlaylist(pl.id); else if (pl.songs.length > 0) onPlay(pl.songs[0], pl.songs); }} style={{ cursor: 'pointer' }}>
               <div className="quick-pl-art">
                 {thumbs.length > 0
                   ? <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%', height: '100%', borderRadius: 10, overflow: 'hidden' }}>

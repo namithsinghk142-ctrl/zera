@@ -33,6 +33,39 @@ body{
   pointer-events:none;z-index:0;
 }
 
+/* LOGO SPLASH */
+.logo-splash{
+  position:fixed;inset:0;z-index:999;
+  background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  pointer-events:none;
+  transition:opacity .5s ease, transform .5s cubic-bezier(.4,0,.2,1);
+}
+.logo-splash.done{
+  opacity:0;
+  transform:translateY(-100%);
+  transition:opacity .45s ease .05s, transform .55s cubic-bezier(.4,0,.2,1);
+}
+.splash-img{
+  width:100px;height:100px;object-fit:contain;
+  filter:drop-shadow(0 0 24px rgba(0,212,255,.8)) drop-shadow(0 0 48px rgba(139,43,226,.6));
+  animation:splash-pulse 1.4s ease-in-out;
+}
+.splash-text{
+  font-family:'Orbitron',sans-serif;font-weight:900;font-size:36px;letter-spacing:6px;
+  background:var(--grad);-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  animation:splash-fade-in .8s ease .2s both;
+}
+@keyframes splash-pulse{
+  0%{transform:scale(.6);opacity:0}
+  60%{transform:scale(1.08);opacity:1}
+  100%{transform:scale(1);opacity:1}
+}
+@keyframes splash-fade-in{
+  from{opacity:0;letter-spacing:12px}
+  to{opacity:1;letter-spacing:6px}
+}
+
 /* TOP BAR */
 .topbar{
   position:fixed;top:0;left:0;right:0;height:58px;z-index:100;

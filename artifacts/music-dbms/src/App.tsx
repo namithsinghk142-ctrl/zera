@@ -64,6 +64,13 @@ export default function App() {
 
   const audioRef    = useRef<HTMLAudioElement | null>(null);
   const progressRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const queueRef    = useRef<Song[]>([]);
+  const [splashDone, setSplashDone] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSplashDone(true), 1600);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const audio = new Audio();
@@ -75,7 +82,7 @@ export default function App() {
         setShuffle(shuf => {
           setCurrentTrack(prev => {
             if (!prev) return prev;
-            const tracks = db.getSongs();
+            const tracks = queueRef.current.length > 0 ? queueRef.current : db.getSongs();
             let next: typeof tracks[0];
             if (shuf) {
               next = tracks[Math.floor(Math.random() * tracks.length)];
@@ -109,13 +116,14 @@ export default function App() {
     setLikedIds(new Set(db.likedSongIds));
   }), []);
 
-  const handlePlay = useCallback((song: Song) => {
+  const handlePlay = useCallback((song: Song, queue?: Song[]) => {
     const audio = audioRef.current!;
     setCurrentTrack(song); setExtTrack(null);
     setIsPlaying(true); setProgress(0);
     audio.src = song.audio_url; audio.volume = 1.0;
     audio.play().catch(() => {});
     db.playSong(song.song_id);
+    queueRef.current = queue ?? db.getSongs();
   }, []);
 
   const handlePlayExt = useCallback((t: ExternalTrack) => {
@@ -136,13 +144,13 @@ export default function App() {
 
   const handleSkip = useCallback((dir: 1 | -1) => {
     if (!currentTrack) return;
-    const tracks = db.getSongs();
+    const tracks = queueRef.current.length > 0 ? queueRef.current : db.getSongs();
     if (shuffle) {
       const next = tracks[Math.floor(Math.random() * tracks.length)];
-      handlePlay(next);
+      handlePlay(next, tracks);
     } else {
       const idx = tracks.findIndex(t => t.song_id === currentTrack.song_id);
-      handlePlay(tracks[(idx + dir + tracks.length) % tracks.length]);
+      handlePlay(tracks[(idx + dir + tracks.length) % tracks.length], tracks);
     }
   }, [currentTrack, handlePlay, shuffle]);
 
@@ -190,6 +198,12 @@ export default function App() {
 
   return (
     <div style={{ position: 'relative', height: '100vh', overflow: 'hidden' }}>
+      {/* ── LOGO SPLASH ── */}
+      <div className={`logo-splash${splashDone ? ' done' : ''}`}>
+        <img src="/logo.png" alt="ZERA" className="splash-img" />
+        <span className="splash-text">ZERA</span>
+      </div>
+
       <div className="amb" />
 
       {/* ── SIDEBAR OVERLAY ── */}
@@ -279,17 +293,6 @@ export default function App() {
             <span className="logo-text">ZERA</span>
           </div>
 
-          {/* Recently played pills — fill blank space */}
-          <div className="topbar-pills">
-            {recentlyPlayed.slice(0, 3).map(s => (
-              <button key={s.song_id} className="topbar-pill" onClick={() => handlePlay(s)}>
-                <div style={{ width: 20, height: 20, borderRadius: 4, overflow: 'hidden', background: getArtistStyle(s.album_id).grad, flexShrink: 0 }}>
-                  {getAlbumArt(s.album_id) && <img src={getAlbumArt(s.album_id)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
-                </div>
-                <span>{s.song_title}</span>
-              </button>
-            ))}
-          </div>
         </div>
         <div className="topbar-r">
           <span className="db-badge">● LIVE</span>
@@ -303,7 +306,7 @@ export default function App() {
 
       {/* ── PAGES ── */}
       <main className={`content${hasTrack ? ' with-player' : ''}`}>
-        {page === 'home'    && <HomePage    db={db} currentTrack={currentTrack} isPlaying={isPlaying} onPlay={handlePlay} onAddToPlaylist={handleAddToPlaylist} onLike={handleLike} likedIds={likedIds} />}
+        {page === 'home'    && <HomePage    db={db} currentTrack={currentTrack} isPlaying={isPlaying} onPlay={handlePlay} onAddToPlaylist={handleAddToPlaylist} onLike={handleLike} likedIds={likedIds} onOpenPlaylist={id => setViewPlaylistId(id)} />}
         {page === 'search'  && <SearchPage  db={db} currentTrack={currentTrack} isPlaying={isPlaying} onPlay={handlePlay} onPlayExt={handlePlayExt} extTrack={extTrack} onLike={handleLike} likedIds={likedIds} onAddToPlaylist={handleAddToPlaylist} />}
         {page === 'explore' && <ExplorePage onPlayExt={handlePlayExt} extTrack={extTrack} />}
       </main>
