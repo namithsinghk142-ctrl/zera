@@ -58,6 +58,9 @@ export default function App() {
   const [volume, setVolume]       = useState(1);
   const [, forceUpdate]           = useState(0);
   const [addPlModal, setAddPlModal] = useState<number | null>(null);
+  const [likedExtIds, setLikedExtIds] = useState<Set<number>>(new Set());
+  const extTracksMapRef = useRef<Map<number, ExternalTrack>>(new Map());
+  const [recentExtPlayed, setRecentExtPlayed] = useState<ExternalTrack[]>([]);
   const [viewPlaylistId, setViewPlaylistId] = useState<number | null>(null);
   const [trackInfoOpen, setTrackInfoOpen] = useState(false);
 
@@ -136,6 +139,8 @@ export default function App() {
     setIsPlaying(true); setProgress(0);
     audio.src = t.preview_url;
     audio.play().catch(() => {});
+    extTracksMapRef.current.set(t.id, t);
+    setRecentExtPlayed(prev => [t, ...prev.filter(x => x.id !== t.id)].slice(0, 20));
   }, []);
 
   const handleToggle = useCallback(() => {
@@ -165,6 +170,16 @@ export default function App() {
 
   const handleLike = useCallback((songId: number) => {
     db.toggleLike(songId);
+  }, []);
+
+  const handleLikeExt = useCallback((t: ExternalTrack) => {
+    extTracksMapRef.current.set(t.id, t);
+    setLikedExtIds(prev => {
+      const next = new Set(prev);
+      if (next.has(t.id)) next.delete(t.id);
+      else next.add(t.id);
+      return next;
+    });
   }, []);
 
   const createPlaylist = () => {
@@ -255,7 +270,7 @@ export default function App() {
             </div>
             <div style={{ flex: 1, textAlign: 'left', minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 600 }}>Liked Music</div>
-              <div style={{ fontSize: 11, color: 'var(--t2)' }}>{likedIds.size} songs</div>
+              <div style={{ fontSize: 11, color: 'var(--t2)' }}>{likedIds.size + likedExtIds.size} songs</div>
             </div>
           </button>
 
@@ -309,8 +324,8 @@ export default function App() {
 
       {/* ── PAGES ── */}
       <main className={`content${hasTrack ? ' with-player' : ''}`}>
-        {page === 'home'    && <HomePage    db={db} currentTrack={currentTrack} isPlaying={isPlaying} onPlay={handlePlay} onAddToPlaylist={handleAddToPlaylist} onLike={handleLike} likedIds={likedIds} onOpenPlaylist={id => setViewPlaylistId(id)} />}
-        {page === 'search'  && <SearchPage  db={db} currentTrack={currentTrack} isPlaying={isPlaying} onPlay={handlePlay} onPlayExt={handlePlayExt} extTrack={extTrack} onLike={handleLike} likedIds={likedIds} onAddToPlaylist={handleAddToPlaylist} />}
+        {page === 'home'    && <HomePage    db={db} currentTrack={currentTrack} extTrack={extTrack} isPlaying={isPlaying} onPlay={handlePlay} onPlayExt={handlePlayExt} onAddToPlaylist={handleAddToPlaylist} onLike={handleLike} likedIds={likedIds} likedExtIds={likedExtIds} onLikeExt={handleLikeExt} recentExtPlayed={recentExtPlayed} extTracksMap={extTracksMapRef.current} onOpenPlaylist={id => setViewPlaylistId(id)} />}
+        {page === 'search'  && <SearchPage  db={db} currentTrack={currentTrack} isPlaying={isPlaying} onPlay={handlePlay} onPlayExt={handlePlayExt} extTrack={extTrack} onLike={handleLike} likedIds={likedIds} likedExtIds={likedExtIds} onLikeExt={handleLikeExt} onAddToPlaylist={handleAddToPlaylist} />}
         {page === 'explore' && <ExplorePage onPlayExt={handlePlayExt} extTrack={extTrack} />}
       </main>
 
@@ -453,8 +468,8 @@ export default function App() {
             <div className="tinfo-title">{displayTitle}</div>
             <div className="tinfo-artist">{displayArtist}</div>
             <div className="tinfo-badges">
-              {(currentTrack?.genre || extTrack?.primaryGenreName) && (
-                <span className="badge badge-cyan">{currentTrack?.genre ?? extTrack?.primaryGenreName}</span>
+              {(currentTrack?.genre || extTrack?.genre) && (
+                <span className="badge badge-cyan">{currentTrack?.genre ?? extTrack?.genre}</span>
               )}
               {currentTrack && <span className="badge badge-purple">Local Library</span>}
               {extTrack && <span className="badge badge-orange">iTunes Preview</span>}
@@ -467,7 +482,7 @@ export default function App() {
                 </div>
                 {[
                   ['song_id', currentTrack.song_id],
-                  ['title', `'${currentTrack.title}'`],
+                  ['title', `'${currentTrack.song_title}'`],
                   ['artist_name', `'${currentTrack.artist_name}'`],
                   ['genre', `'${currentTrack.genre}'`],
                   ['duration_seconds', currentTrack.duration_seconds],
@@ -524,6 +539,8 @@ export default function App() {
           onPlay={handlePlay}
           onClose={() => setViewPlaylistId(null)}
           onChanged={() => forceUpdate(n => n + 1)}
+          likedIds={likedIds}
+          onLike={handleLike}
         />
       )}
 

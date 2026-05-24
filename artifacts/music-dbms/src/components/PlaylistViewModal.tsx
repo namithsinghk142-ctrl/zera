@@ -10,9 +10,11 @@ interface Props {
   onPlay: (song: Song, queue?: Song[]) => void;
   onClose: () => void;
   onChanged: () => void;
+  likedIds?: Set<number>;
+  onLike?: (songId: number) => void;
 }
 
-export default function PlaylistViewModal({ playlistId, currentTrack, isPlaying, onPlay, onClose, onChanged }: Props) {
+export default function PlaylistViewModal({ playlistId, currentTrack, isPlaying, onPlay, onClose, onChanged, likedIds = new Set(), onLike }: Props) {
   const [tab, setTab] = useState<'songs' | 'add'>('songs');
   const [query, setQuery] = useState('');
 
@@ -120,12 +122,15 @@ export default function PlaylistViewModal({ playlistId, currentTrack, isPlaying,
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--t3)', flexShrink: 0 }}>{fmtDur(s.duration_seconds)}</div>
                       <button
-                        className="pl-remove-btn"
-                        title="Remove"
-                        onClick={e => { e.stopPropagation(); removeSong(s.song_id); }}
+                        className={`pl-like-btn${likedIds.has(s.song_id) ? ' liked' : ''}`}
+                        title={likedIds.has(s.song_id) ? 'Unlike' : 'Like'}
+                        onClick={e => { e.stopPropagation(); onLike?.(s.song_id); }}
                       >
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                        <svg width="13" height="13" viewBox="0 0 24 24"
+                          fill={likedIds.has(s.song_id) ? 'var(--pink)' : 'none'}
+                          stroke={likedIds.has(s.song_id) ? 'var(--pink)' : 'currentColor'}
+                          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
                         </svg>
                       </button>
                     </div>

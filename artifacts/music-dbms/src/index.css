@@ -519,7 +519,7 @@ table.dbt tr:hover td{background:rgba(255,255,255,.02)}
 .mp-mode{width:30px;height:30px;border-radius:50%;background:none;border:none;color:var(--t3);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
 .mp-mode:hover{color:var(--t2)}
 .mp-mode.on{color:var(--cyan);filter:drop-shadow(0 0 6px rgba(0,212,255,.7))}
-.mp-progress{position:absolute;top:0;left:0;right:0;height:2px;background:rgba(255,255,255,.06);cursor:pointer}
+.mp-progress{position:absolute;top:0;left:0;right:0;height:4px;background:rgba(255,255,255,.08);cursor:pointer}
 .mp-progress-fill{height:100%;background:linear-gradient(90deg,var(--cyan),var(--purple));transition:width .5s linear}
 
 /* ADD NAV BUTTON */
@@ -590,6 +590,10 @@ table.dbt tr:hover td{background:rgba(255,255,255,.02)}
 .pl-song-row:hover{background:rgba(255,255,255,.04)}
 .pl-song-row.playing{background:rgba(0,212,255,.07)}
 .pl-song-num{width:18px;text-align:center;font-size:11px;color:var(--t3);flex-shrink:0}
+.pl-like-btn{width:24px;height:24px;border-radius:50%;background:none;border:none;color:var(--t3);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;opacity:0}
+.pl-like-btn.liked{opacity:1;color:var(--pink)}
+.pl-song-row:hover .pl-like-btn{opacity:1}
+.pl-like-btn:hover{color:var(--pink);background:rgba(255,45,120,.1)}
 .pl-remove-btn{
   width:24px;height:24px;border-radius:50%;background:none;border:none;
   color:var(--t3);cursor:pointer;display:flex;align-items:center;justify-content:center;

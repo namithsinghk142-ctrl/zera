@@ -12,6 +12,8 @@ interface Props {
   extTrack: ExternalTrack | null;
   onLike?: (songId: number) => void;
   likedIds?: Set<number>;
+  likedExtIds?: Set<number>;
+  onLikeExt?: (t: ExternalTrack) => void;
   onAddToPlaylist?: (songId: number) => void;
 }
 
@@ -36,7 +38,7 @@ function IcPlus() {
   );
 }
 
-export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlayExt, extTrack, onLike, likedIds = new Set(), onAddToPlaylist }: Props) {
+export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlayExt, extTrack, onLike, likedIds = new Set(), likedExtIds = new Set(), onLikeExt, onAddToPlaylist }: Props) {
   const [query, setQuery]     = useState('');
   const [results, setResults] = useState<ExternalTrack[]>([]);
   const [loading, setLoading] = useState(false);
@@ -171,11 +173,12 @@ export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlay
                           <div className="sr-genre">{t.genre}</div>
                           <div className="sr-dur">{t.preview_url ? '▶ 30s' : fmtMs(t.duration_ms)}</div>
                           <div className="sr-actions">
-                            <button className="sr-action-btn liked-btn" title="Like" style={{ color: 'var(--t3)' }}>
-                              <IcHeart filled={false} />
-                            </button>
-                            <button className="sr-action-btn add-btn" title="Add to playlist" onClick={e => { e.stopPropagation(); }}>
-                              <IcPlus />
+                            <button
+                              className={`sr-action-btn liked-btn${likedExtIds.has(t.id) ? ' liked' : ''}`}
+                              title={likedExtIds.has(t.id) ? 'Unlike' : 'Like'}
+                              onClick={e => { e.stopPropagation(); onLikeExt?.(t); }}
+                            >
+                              <IcHeart filled={likedExtIds.has(t.id)} />
                             </button>
                           </div>
                         </div>
