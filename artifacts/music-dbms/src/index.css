@@ -586,6 +586,47 @@ table.dbt tr:hover td{background:rgba(255,255,255,.02)}
 .pl-song-row:hover .pl-remove-btn{opacity:1}
 .pl-remove-btn:hover{color:#ff4566;background:rgba(255,45,120,.1)}
 
+/* PLAYLIST TABS + ADD SONGS PANEL */
+.pl-tabs{display:flex;gap:6px;flex-shrink:0}
+.pl-tab{
+  padding:7px 14px;border-radius:20px;background:rgba(255,255,255,.06);border:var(--glass);
+  color:var(--t2);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;
+  transition:all .15s;display:flex;align-items:center;gap:5px;
+}
+.pl-tab:hover{background:rgba(255,255,255,.1);color:var(--text)}
+.pl-tab.on{background:rgba(0,212,255,.12);border-color:rgba(0,212,255,.35);color:var(--cyan)}
+.pl-tab-cnt{
+  background:var(--cyan);color:#000;font-size:10px;font-weight:800;
+  border-radius:20px;padding:1px 6px;
+}
+.pl-add-pane{display:flex;flex-direction:column;flex:1;overflow:hidden;min-height:0}
+.pl-search-wrap{
+  position:relative;display:flex;align-items:center;
+  margin:10px 14px 6px;
+  background:rgba(255,255,255,.05);border:var(--glass);border-radius:12px;
+  padding:0 12px;
+}
+.pl-search-icon{flex-shrink:0;margin-right:8px}
+.pl-search-input{
+  flex:1;background:none;border:none;outline:none;color:var(--text);
+  font-family:inherit;font-size:13px;padding:10px 0;
+}
+.pl-search-input::placeholder{color:var(--t3)}
+.pl-add-row{opacity:1}
+.pl-add-row.in-pl{opacity:.5;pointer-events:none}
+.pl-in-badge{
+  width:26px;height:26px;border-radius:50%;background:rgba(0,212,255,.1);
+  border:1px solid rgba(0,212,255,.3);display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.pl-add-btn{
+  width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.07);
+  border:var(--glass);color:var(--t2);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  transition:all .15s;
+}
+.pl-add-btn:hover{background:rgba(0,212,255,.15);border-color:rgba(0,212,255,.4);color:var(--cyan)}
+
 /* ADD POPUP */
 .popup-overlay{
   position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:300;

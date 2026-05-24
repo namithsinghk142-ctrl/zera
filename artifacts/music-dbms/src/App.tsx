@@ -5,6 +5,7 @@ import { getArtistStyle, getAlbumArt, fmtDur, PLAYLIST_STYLES } from './lib/arti
 import HomePage from './pages/HomePage';
 import SearchPage from './pages/SearchPage';
 import ExplorePage from './pages/ExplorePage';
+import PlaylistViewModal from './components/PlaylistViewModal';
 
 type Page = 'home' | 'search' | 'explore';
 
@@ -403,66 +404,16 @@ export default function App() {
       )}
 
       {/* ── PLAYLIST VIEW MODAL ── */}
-      {viewPlaylistId && (() => {
-        const pl = db.getPlaylists().find(p => p.playlist_id === viewPlaylistId);
-        const songs = db.getPlaylistSongs(viewPlaylistId);
-        const plIdx = db.getPlaylists().findIndex(p => p.playlist_id === viewPlaylistId);
-        const style = PLAYLIST_STYLES[plIdx % 4] ?? PLAYLIST_STYLES[0];
-        return (
-          <div className="popup-overlay" onClick={e => { if (e.target === e.currentTarget) setViewPlaylistId(null); }}>
-            <div className="popup-box pl-view-box">
-              <div className="pl-view-header" style={{ background: style.grad }}>
-                <button className="icon-btn pl-back-btn" onClick={() => setViewPlaylistId(null)}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                </button>
-                <div className="pl-view-icon">
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="white" opacity=".9"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-                </div>
-                <div className="pl-view-name">{pl?.playlist_name ?? 'Playlist'}</div>
-                <div className="pl-view-meta">{songs.length} song{songs.length !== 1 ? 's' : ''}</div>
-              </div>
-              <div className="pl-view-actions">
-                {songs.length > 0 && (
-                  <button className="exec-btn" style={{ flex: 1 }} onClick={() => { handlePlay(songs[0]); setViewPlaylistId(null); }}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style={{ marginRight: 6 }}><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                    Play All
-                  </button>
-                )}
-              </div>
-              <div className="pl-song-list">
-                {songs.length === 0
-                  ? <div className="empty-state" style={{ padding: '32px 0' }}>
-                      <div style={{ fontSize: 28, marginBottom: 8 }}>🎵</div>
-                      <div style={{ fontSize: 13, color: 'var(--t2)' }}>No songs yet</div>
-                      <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 4 }}>Tap + on any song to add it here</div>
-                    </div>
-                  : songs.map((s, i) => {
-                      const art = getAlbumArt(s.album_id);
-                      const st = getArtistStyle(s.album_id);
-                      const playing = currentTrack?.song_id === s.song_id && isPlaying;
-                      return (
-                        <div key={s.song_id} className={`pl-song-row${playing ? ' playing' : ''}`} onClick={() => { handlePlay(s); setViewPlaylistId(null); }}>
-                          <div className="pl-song-num">{playing ? <svg width="11" height="11" viewBox="0 0 24 24" fill="var(--cyan)"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> : i + 1}</div>
-                          <div style={{ width: 38, height: 38, borderRadius: 8, overflow: 'hidden', background: st.grad, flexShrink: 0 }}>
-                            {art && <img src={art} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
-                          </div>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: playing ? 'var(--cyan)' : 'var(--text)' }}>{s.song_title}</div>
-                            <div style={{ fontSize: 11, color: 'var(--t2)', marginTop: 2 }}>{s.artist_name}</div>
-                          </div>
-                          <div style={{ fontSize: 11, color: 'var(--t3)', flexShrink: 0 }}>{fmtDur(s.duration_seconds)}</div>
-                          <button className="pl-remove-btn" title="Remove" onClick={e => { e.stopPropagation(); db.removeSongFromPlaylist(viewPlaylistId, s.song_id); forceUpdate(n => n + 1); }} >
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                          </button>
-                        </div>
-                      );
-                    })
-                }
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      {viewPlaylistId !== null && (
+        <PlaylistViewModal
+          playlistId={viewPlaylistId}
+          currentTrack={currentTrack}
+          isPlaying={isPlaying}
+          onPlay={handlePlay}
+          onClose={() => setViewPlaylistId(null)}
+          onChanged={() => forceUpdate(n => n + 1)}
+        />
+      )}
 
       {/* ── ADD TO PLAYLIST MODAL ── */}
       {addPlModal !== null && (() => {
