@@ -10,6 +10,8 @@ interface Props {
   onPlay: (song: Song) => void;
   onPlayExt: (t: ExternalTrack) => void;
   extTrack: ExternalTrack | null;
+  onLike?: (songId: number) => void;
+  likedIds?: Set<number>;
 }
 
 function fmtMs(ms: number) {
@@ -17,7 +19,7 @@ function fmtMs(ms: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlayExt, extTrack }: Props) {
+export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlayExt, extTrack, onLike, likedIds = new Set() }: Props) {
   const [query, setQuery]     = useState('');
   const [results, setResults] = useState<ExternalTrack[]>([]);
   const [loading, setLoading] = useState(false);
