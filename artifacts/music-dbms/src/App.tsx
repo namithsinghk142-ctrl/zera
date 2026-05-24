@@ -59,6 +59,7 @@ export default function App() {
   const [, forceUpdate]           = useState(0);
   const [addPlModal, setAddPlModal] = useState<number | null>(null);
   const [viewPlaylistId, setViewPlaylistId] = useState<number | null>(null);
+  const [trackInfoOpen, setTrackInfoOpen] = useState(false);
 
   const [profile, setProfile] = useState<UserProfile>({ name: 'zera_user', mobile: '', avatarUrl: '' });
   const [editProfile, setEditProfile] = useState<UserProfile>({ name: '', mobile: '', avatarUrl: '' });
@@ -325,7 +326,12 @@ export default function App() {
         </div>
         <div className="mp-inner">
           <div className="mp-left">
-            <div className="mp-art" style={{ background: displayArt ? 'transparent' : displayGrad }}>
+            <div
+              className="mp-art"
+              style={{ background: displayArt ? 'transparent' : displayGrad, cursor: hasTrack ? 'pointer' : 'default' }}
+              onClick={() => hasTrack && setTrackInfoOpen(o => !o)}
+              title="Track info"
+            >
               {displayArt && <img src={displayArt} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} />}
             </div>
             <div className="mp-info">
@@ -431,6 +437,53 @@ export default function App() {
           </div>
         </div>
       </div>
+
+      {/* ── TRACK INFO PANEL ── */}
+      {trackInfoOpen && hasTrack && (
+        <div className="tinfo-overlay" onClick={() => setTrackInfoOpen(false)}>
+          <div className="tinfo-panel" onClick={e => e.stopPropagation()}>
+            <div className="tinfo-drag-handle"/>
+            <div className="tinfo-art-wrap">
+              <div className="tinfo-art" style={{ background: displayArt ? 'transparent' : displayGrad }}>
+                {displayArt && <img src={displayArt} alt="" style={{ width:'100%', height:'100%', objectFit:'cover', borderRadius:16 }} />}
+                {!displayArt && <span style={{ fontSize: 52 }}>{displayTitle.slice(0,1)}</span>}
+              </div>
+              <div className="tinfo-art-glow" style={{ background: displayGrad }}/>
+            </div>
+            <div className="tinfo-title">{displayTitle}</div>
+            <div className="tinfo-artist">{displayArtist}</div>
+            <div className="tinfo-badges">
+              {(currentTrack?.genre || extTrack?.primaryGenreName) && (
+                <span className="badge badge-cyan">{currentTrack?.genre ?? extTrack?.primaryGenreName}</span>
+              )}
+              {currentTrack && <span className="badge badge-purple">Local Library</span>}
+              {extTrack && <span className="badge badge-orange">iTunes Preview</span>}
+            </div>
+            {currentTrack && (
+              <div className="tinfo-db-card">
+                <div className="tinfo-db-header">
+                  <span style={{ color:'var(--accent-orange)', fontWeight:700, fontSize:10, letterSpacing:'1.5px' }}>ORACLE DB · songs</span>
+                  <span style={{ color:'var(--text-muted)', fontSize:10 }}>ROW #{currentTrack.song_id}</span>
+                </div>
+                {[
+                  ['song_id', currentTrack.song_id],
+                  ['title', `'${currentTrack.title}'`],
+                  ['artist_name', `'${currentTrack.artist_name}'`],
+                  ['genre', `'${currentTrack.genre}'`],
+                  ['duration_seconds', currentTrack.duration_seconds],
+                  ['album_title', `'${currentTrack.album_title}'`],
+                ].map(([k, v]) => (
+                  <div key={String(k)} className="tinfo-db-row">
+                    <span className="tinfo-db-key">{String(k)}</span>
+                    <span className="tinfo-db-val">{String(v)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <button className="tinfo-close" onClick={() => setTrackInfoOpen(false)}>✕ Close</button>
+          </div>
+        </div>
+      )}
 
       {/* ── BOTTOM NAV (3 tabs only) ── */}
       <nav className="bottom-nav">
