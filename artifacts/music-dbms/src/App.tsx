@@ -259,7 +259,7 @@ export default function App() {
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--t2)" strokeWidth="2" strokeLinecap="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
           <div className="logo">
-            <img src="/logo.jpeg" alt="logo" className="logo-img" />
+            <img src="/logo.png" alt="logo" className="logo-img" />
             <span className="logo-text">ZERA</span>
           </div>
           {/* Recently played pills — fill blank space */}
