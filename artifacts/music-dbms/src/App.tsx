@@ -55,12 +55,16 @@ export default function App() {
   const [likedIds, setLikedIds]   = useState<Set<number>>(new Set());
   const [shuffle, setShuffle]     = useState(false);
   const [repeat, setRepeat]       = useState(false);
-  const [volume, setVolume]       = useState(1);
+  const [volume, setVolume]       = useState(() => { try { return parseFloat(localStorage.getItem('zera_volume') ?? '1'); } catch { return 1; } });
   const [, forceUpdate]           = useState(0);
   const [addPlModal, setAddPlModal] = useState<number | null>(null);
   const [likedExtIds, setLikedExtIds] = useState<Set<number>>(() => {
     try { return new Set<number>(JSON.parse(localStorage.getItem('zera_liked_ext') ?? '[]')); }
     catch { return new Set(); }
+  });
+  const [likedExtTracks, setLikedExtTracks] = useState<ExternalTrack[]>(() => {
+    try { return JSON.parse(localStorage.getItem('zera_liked_ext_tracks') ?? '[]') as ExternalTrack[]; }
+    catch { return []; }
   });
   const extTracksMapRef = useRef<Map<number, ExternalTrack>>((() => {
     try {
@@ -103,6 +107,7 @@ export default function App() {
   useEffect(() => {
     const audio = new Audio();
     audio.preload = 'none';
+    audio.volume = parseFloat(localStorage.getItem('zera_volume') ?? '1');
     audioRef.current = audio;
     audio.addEventListener('ended', () => {
       setRepeat(rep => {
@@ -209,6 +214,12 @@ export default function App() {
       localStorage.setItem('zera_liked_ext', JSON.stringify([...next]));
       return next;
     });
+    setLikedExtTracks(prev => {
+      const alreadyLiked = prev.some(x => x.id === t.id);
+      const next = alreadyLiked ? prev.filter(x => x.id !== t.id) : [...prev, t];
+      localStorage.setItem('zera_liked_ext_tracks', JSON.stringify(next));
+      return next;
+    });
   }, []);
 
   const handleAddExtToPlaylist = useCallback((t: ExternalTrack, playlistId: number) => {
@@ -312,7 +323,7 @@ export default function App() {
             </div>
             <div style={{ flex: 1, textAlign: 'left', minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 600 }}>Liked Music</div>
-              <div style={{ fontSize: 11, color: 'var(--t2)' }}>{likedIds.size + likedExtIds.size} songs</div>
+              <div style={{ fontSize: 11, color: 'var(--t2)' }}>{likedIds.size + likedExtTracks.length} songs</div>
             </div>
           </button>
 
@@ -461,6 +472,7 @@ export default function App() {
                 onClick={() => {
                   const next = volume === 0 ? 0.7 : 0;
                   setVolume(next);
+                  localStorage.setItem('zera_volume', String(next));
                   if (audioRef.current) audioRef.current.volume = next;
                 }}
               >
@@ -493,6 +505,7 @@ export default function App() {
                   onChange={e => {
                     const v = Number(e.target.value);
                     setVolume(v);
+                    localStorage.setItem('zera_volume', String(v));
                     if (audioRef.current) audioRef.current.volume = v;
                   }}
                 />
@@ -645,7 +658,7 @@ export default function App() {
       {/* ── LIKED MUSIC MODAL ── */}
       {likedMusicOpen && (() => {
         const libLiked = db.getLikedSongs();
-        const extLiked = [...likedExtIds].map(id => extTracksMapRef.current.get(id)).filter(Boolean) as ExternalTrack[];
+        const extLiked = likedExtTracks;
         return (
           <div className="popup-overlay" onClick={e => { if (e.target === e.currentTarget) setLikedMusicOpen(false); }}>
             <div className="popup-box pl-view-box">
