@@ -172,6 +172,51 @@ END sp_add_song_safely;`,
         note: 'Oracle uses RAISE_APPLICATION_ERROR instead of SIGNAL SQLSTATE. IS/DECLARE block, EXCEPTION WHEN OTHERS for automatic ROLLBACK on any error.'
       },
       {
+        label: 'sp_merge_playlists',
+        sql: `-- Stored Procedure: sp_merge_playlists
+-- Moves all songs from a source playlist into a destination playlist,
+-- skipping duplicates. Deletes the source playlist when done.
+CREATE OR REPLACE PROCEDURE sp_merge_playlists(
+  p_source_id IN NUMBER,
+  p_dest_id   IN NUMBER
+)
+IS
+  v_exists NUMBER;
+BEGIN
+  -- 1. Validate source playlist exists
+  SELECT COUNT(*) INTO v_exists FROM playlists WHERE id = p_source_id;
+  IF v_exists = 0 THEN
+    RAISE_APPLICATION_ERROR(-20010, 'Source playlist not found.');
+  END IF;
+
+  -- 2. Validate destination playlist exists
+  SELECT COUNT(*) INTO v_exists FROM playlists WHERE id = p_dest_id;
+  IF v_exists = 0 THEN
+    RAISE_APPLICATION_ERROR(-20011, 'Destination playlist not found.');
+  END IF;
+
+  -- 3. Insert non-duplicate songs from source into destination
+  INSERT INTO playlist_songs (playlist_id, song_id, added_at)
+  SELECT p_dest_id, song_id, SYSDATE
+  FROM playlist_songs
+  WHERE playlist_id = p_source_id
+    AND song_id NOT IN (
+      SELECT song_id FROM playlist_songs WHERE playlist_id = p_dest_id
+    );
+
+  -- 4. Remove source playlist songs and the playlist itself
+  DELETE FROM playlist_songs WHERE playlist_id = p_source_id;
+  DELETE FROM playlists WHERE id = p_source_id;
+
+  COMMIT;
+EXCEPTION
+  WHEN OTHERS THEN
+    ROLLBACK;
+    RAISE;
+END sp_merge_playlists;`,
+        note: 'Second stored procedure. Merges two playlists, skipping duplicates via NOT IN subquery. Deletes source playlist atomically. Called via BEGIN sp_merge_playlists(:src, :dst); END;'
+      },
+      {
         label: 'tx_deactivate_user (ROLLBACK Demo)',
         sql: `-- Transaction: Deactivate user with cascading deletes
 -- Toggle forceFailure to trigger a deliberate ROLLBACK.

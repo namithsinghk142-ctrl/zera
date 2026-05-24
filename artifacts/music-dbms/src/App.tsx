@@ -122,7 +122,7 @@ export default function App() {
     const audio = audioRef.current!;
     setCurrentTrack(song); setExtTrack(null);
     setIsPlaying(true); setProgress(0);
-    audio.src = song.audio_url; audio.volume = 1.0;
+    audio.src = song.audio_url;
     audio.play().catch(() => {});
     db.playSong(song.song_id);
     queueRef.current = queue ?? db.getSongs();
@@ -133,7 +133,7 @@ export default function App() {
     const audio = audioRef.current!;
     setExtTrack(t); setCurrentTrack(null);
     setIsPlaying(true); setProgress(0);
-    audio.src = t.preview_url; audio.volume = 1.0;
+    audio.src = t.preview_url;
     audio.play().catch(() => {});
   }, []);
 
@@ -376,15 +376,6 @@ export default function App() {
             <button className={`mp-mode${repeat ? ' on' : ''}`} onClick={() => setRepeat(r => !r)} title="Repeat">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
             </button>
-            {(currentTrack || extTrack) && (
-              <button
-                className="mp-mode"
-                onClick={() => handleAddToPlaylist(currentTrack ? currentTrack.song_id : extTrack!.id)}
-                title="Add to playlist"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              </button>
-            )}
           </div>
 
           <div className="mp-right">
@@ -405,6 +396,7 @@ export default function App() {
                 className="mp-vol-slider"
                 min={0} max={1} step={0.02}
                 value={volume}
+                style={{ background: `linear-gradient(to right, var(--cyan) 0%, var(--cyan) ${volume * 100}%, rgba(255,255,255,0.18) ${volume * 100}%, rgba(255,255,255,0.18) 100%)` }}
                 onChange={e => {
                   const v = Number(e.target.value);
                   setVolume(v);
