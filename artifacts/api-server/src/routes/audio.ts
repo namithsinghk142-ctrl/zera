@@ -6,6 +6,7 @@ const router = Router();
 
 const ALLOWED_HOSTS = [
   'www.soundhelix.com',
+  'audio-ssl.itunes.apple.com',
   'assets.mixkit.co',
   'cdn.pixabay.com',
   'files.freemusicarchive.org',
