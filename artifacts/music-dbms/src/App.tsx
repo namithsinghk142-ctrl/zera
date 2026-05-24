@@ -218,7 +218,7 @@ export default function App() {
         <div className="sb-section">
           <div className="sb-label">Your Library</div>
           <button className="sb-item sb-liked" onClick={() => setSidebarOpen(false)}>
-            <div style={{ width: 34, height: 34, borderRadius: 8, background: 'linear-gradient(135deg,#FFD600,#ff0055)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <div style={{ width: 34, height: 34, borderRadius: 8, background: 'linear-gradient(135deg,#FFE000,#ff0055)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="white" stroke="none"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
             </div>
             <div style={{ flex: 1, textAlign: 'left', minWidth: 0 }}>
@@ -263,7 +263,7 @@ export default function App() {
               <circle cx="16" cy="16" r="14" stroke="url(#zg2)" strokeWidth="2.5"/>
               <path d="M10 20L16 8l6 12" stroke="url(#zg2)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
               <circle cx="16" cy="20" r="2.5" fill="url(#zg2)"/>
-              <defs><linearGradient id="zg2" x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse"><stop stopColor="#29B6F6"/><stop offset="1" stopColor="#FFD600"/></linearGradient></defs>
+              <defs><linearGradient id="zg2" x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse"><stop stopColor="#00CFFF"/><stop offset="1" stopColor="#FFE000"/></linearGradient></defs>
             </svg>
             <span className="logo-text">ZERA</span>
           </div>
