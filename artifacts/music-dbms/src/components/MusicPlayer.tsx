@@ -20,10 +20,13 @@ export default function MusicPlayer({ dbInstance, logs }: Props) {
   const [showAddMenu, setShowAddMenu] = useState<number | null>(null);
   const [waveHeights, setWaveHeights] = useState(Array(24).fill(10));
 
-  // Web Audio API refs — FIX: use AudioContext instead of broken file paths
+  // HTML5 Audio — primary player (direct URL, no API needed)
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  // Web Audio API — fallback synthesizer if direct URL fails
   const audioCtxRef = useRef<AudioContext | null>(null);
   const oscillatorsRef = useRef<OscillatorNode[]>([]);
   const gainNodeRef = useRef<GainNode | null>(null);
+  const usingFallbackRef = useRef(false);
   const animRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const progressRef = useRef(0);
 
@@ -58,8 +61,15 @@ export default function MusicPlayer({ dbInstance, logs }: Props) {
     };
   }, [isPlaying]);
 
-  // Stop audio engine
+  // Stop all audio (both HTML5 and synthesis)
   const stopAudio = useCallback(() => {
+    // Stop HTML5 audio
+    if (audioElRef.current) {
+      audioElRef.current.pause();
+      audioElRef.current.src = '';
+      audioElRef.current = null;
+    }
+    // Stop synthesis oscillators
     oscillatorsRef.current.forEach(osc => {
       try { osc.stop(); } catch (_) { /* already stopped */ }
     });
@@ -69,11 +79,19 @@ export default function MusicPlayer({ dbInstance, logs }: Props) {
       audioCtxRef.current = null;
     }
     gainNodeRef.current = null;
+    usingFallbackRef.current = false;
   }, []);
 
-  // FIX: Play using Web Audio API synthesis — no file paths needed
+  // Fallback: Web Audio API synthesis (no network needed)
   const startAudioSynthesis = useCallback((songId: number) => {
-    stopAudio();
+    oscillatorsRef.current.forEach(osc => {
+      try { osc.stop(); } catch (_) { /* already stopped */ }
+    });
+    oscillatorsRef.current = [];
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close();
+      audioCtxRef.current = null;
+    }
 
     const ctx = new AudioContext();
     audioCtxRef.current = ctx;
@@ -83,18 +101,14 @@ export default function MusicPlayer({ dbInstance, logs }: Props) {
     masterGain.connect(ctx.destination);
     gainNodeRef.current = masterGain;
 
-    // Create a pleasant chord based on song ID
     const baseFreq = SONG_NOTES[songId % SONG_NOTES.length];
-    const freqs = [baseFreq, baseFreq * 1.25, baseFreq * 1.5]; // major chord
+    const freqs = [baseFreq, baseFreq * 1.25, baseFreq * 1.5];
 
     freqs.forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const oscGain = ctx.createGain();
-
       osc.type = i === 0 ? 'sine' : 'triangle';
       osc.frequency.setValueAtTime(freq, ctx.currentTime);
-
-      // Slight vibrato
       const lfo = ctx.createOscillator();
       const lfoGain = ctx.createGain();
       lfo.frequency.setValueAtTime(4 + i, ctx.currentTime);
@@ -102,40 +116,79 @@ export default function MusicPlayer({ dbInstance, logs }: Props) {
       lfo.connect(lfoGain);
       lfoGain.connect(osc.frequency);
       lfo.start();
-
       oscGain.gain.setValueAtTime(0, ctx.currentTime);
       oscGain.gain.linearRampToValueAtTime(0.4 - i * 0.1, ctx.currentTime + 0.3);
-
       osc.connect(oscGain);
       oscGain.connect(masterGain);
       osc.start();
       oscillatorsRef.current.push(osc);
     });
-  }, [stopAudio]);
+  }, []);
+
+  // Primary: HTML5 Audio with direct URL. Falls back to synthesis on error.
+  const startHtmlAudio = useCallback((track: Song) => {
+    if (audioElRef.current) {
+      audioElRef.current.pause();
+      audioElRef.current.src = '';
+    }
+    const el = new Audio();
+    el.crossOrigin = 'anonymous';
+    el.src = track.audio_url;
+    el.volume = 0.8;
+    audioElRef.current = el;
+    usingFallbackRef.current = false;
+
+    el.onerror = () => {
+      // URL failed — silently fall back to synthesis
+      usingFallbackRef.current = true;
+      startAudioSynthesis(track.song_id);
+    };
+
+    el.play().catch(() => {
+      usingFallbackRef.current = true;
+      startAudioSynthesis(track.song_id);
+    });
+  }, [startAudioSynthesis]);
 
   const handlePlaySong = useCallback((track: Song) => {
+    stopAudio();
     setCurrentTrack(track);
     setIsPlaying(true);
     progressRef.current = 0;
     setPlaybackProgress(0);
-    startAudioSynthesis(track.song_id);
+    startHtmlAudio(track);
     dbInstance.playSong(track.song_id);
-  }, [startAudioSynthesis, dbInstance]);
+  }, [startHtmlAudio, stopAudio, dbInstance]);
 
   const handleTogglePlay = useCallback(() => {
     if (!currentTrack) return;
     if (isPlaying) {
       setIsPlaying(false);
-      audioCtxRef.current?.suspend();
+      if (usingFallbackRef.current) {
+        audioCtxRef.current?.suspend();
+      } else {
+        audioElRef.current?.pause();
+      }
     } else {
       setIsPlaying(true);
-      if (audioCtxRef.current?.state === 'suspended') {
-        audioCtxRef.current.resume();
+      if (usingFallbackRef.current) {
+        if (audioCtxRef.current?.state === 'suspended') {
+          audioCtxRef.current.resume();
+        } else {
+          startAudioSynthesis(currentTrack.song_id);
+        }
       } else {
-        startAudioSynthesis(currentTrack.song_id);
+        if (audioElRef.current) {
+          audioElRef.current.play().catch(() => {
+            usingFallbackRef.current = true;
+            startAudioSynthesis(currentTrack.song_id);
+          });
+        } else {
+          startHtmlAudio(currentTrack);
+        }
       }
     }
-  }, [isPlaying, currentTrack, startAudioSynthesis]);
+  }, [isPlaying, currentTrack, startAudioSynthesis, startHtmlAudio]);
 
   const handleSkip = useCallback((dir: 1 | -1) => {
     const list = activePlaylistId ? dbInstance.getPlaylistSongs(activePlaylistId) : songs;

@@ -51,9 +51,25 @@ export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlay
     setLoading(true);
     debounce.current = setTimeout(async () => {
       try {
-        const r = await fetch(`/api/search?q=${encodeURIComponent(query)}&limit=25`);
-        const d = await r.json() as { results: ExternalTrack[] };
-        setResults(d.results);
+        const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&media=music&limit=25`;
+        const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+        const data = await r.json() as {
+          results?: Array<{
+            trackId: number; trackName: string; artistName: string;
+            collectionName: string; artworkUrl100: string;
+            previewUrl?: string; trackTimeMillis: number; primaryGenreName: string;
+          }>;
+        };
+        setResults((data.results ?? []).map(t => ({
+          id: t.trackId,
+          title: t.trackName,
+          artist: t.artistName,
+          album: t.collectionName,
+          artwork: t.artworkUrl100?.replace('100x100bb', '400x400bb'),
+          preview_url: t.previewUrl ?? null,
+          duration_ms: t.trackTimeMillis,
+          genre: t.primaryGenreName,
+        })));
       } catch { setResults([]); }
       setLoading(false);
     }, 400);

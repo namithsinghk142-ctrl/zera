@@ -42,9 +42,28 @@ export default function ExplorePage({ onPlayExt, extTrack }: Props) {
   useEffect(() => {
     setLoading(true);
     setResults([]);
-    fetch(`/api/search?q=${encodeURIComponent(genre.q)}&limit=20&country=${country}`)
+    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(genre.q)}&entity=song&media=music&limit=20&country=${country}`;
+    fetch(url, { signal: AbortSignal.timeout(8000) })
       .then(r => r.json())
-      .then((d: { results: ExternalTrack[] }) => { setResults(d.results); setLoading(false); })
+      .then((data: {
+        results?: Array<{
+          trackId: number; trackName: string; artistName: string;
+          collectionName: string; artworkUrl100: string;
+          previewUrl?: string; trackTimeMillis: number; primaryGenreName: string;
+        }>;
+      }) => {
+        setResults((data.results ?? []).map(t => ({
+          id: t.trackId,
+          title: t.trackName,
+          artist: t.artistName,
+          album: t.collectionName,
+          artwork: t.artworkUrl100?.replace('100x100bb', '400x400bb'),
+          preview_url: t.previewUrl ?? null,
+          duration_ms: t.trackTimeMillis,
+          genre: t.primaryGenreName,
+        })));
+        setLoading(false);
+      })
       .catch(() => setLoading(false));
   }, [country, genre]);
 
