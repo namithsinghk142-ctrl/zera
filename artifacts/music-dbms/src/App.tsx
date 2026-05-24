@@ -381,26 +381,49 @@ export default function App() {
               <div className="wb"/><div className="wb"/><div className="wb"/>
               <div className="wb"/><div className="wb"/>
             </div>
-            <div className="mp-vol">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--t3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                {volume === 0
-                  ? <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></>
-                  : volume < 0.5
-                  ? <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></>
-                  : <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></>}
-              </svg>
-              <input
-                type="range"
-                className="mp-vol-slider"
-                min={0} max={1} step={0.02}
-                value={volume}
-                style={{ background: `linear-gradient(to right, var(--cyan) 0%, var(--cyan) ${volume * 100}%, rgba(255,255,255,0.18) ${volume * 100}%, rgba(255,255,255,0.18) 100%)` }}
-                onChange={e => {
-                  const v = Number(e.target.value);
-                  setVolume(v);
-                  if (audioRef.current) audioRef.current.volume = v;
+            <div className="mp-vol-wrap">
+              <button
+                className="mp-vol-icon"
+                title={volume === 0 ? 'Unmute' : 'Mute'}
+                onClick={() => {
+                  const next = volume === 0 ? 0.7 : 0;
+                  setVolume(next);
+                  if (audioRef.current) audioRef.current.volume = next;
                 }}
-              />
+              >
+                {volume === 0 ? (
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none" opacity="0.5"/>
+                    <line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+                  </svg>
+                ) : (
+                  <svg width="13" height="13" viewBox="0 0 10 14" fill="none">
+                    <polygon points="1,3.5 4.5,1 4.5,6 8.5,2 5.5,2 9,0 9,14 5.5,12 8.5,12 4.5,8 4.5,13 1,10.5" fill="none"/>
+                    <polygon points="6,0 2,5 5,5 2,14 8,7 5,7" fill="url(#zv)" opacity={volume < 0.05 ? 0.3 : 1}/>
+                    <defs>
+                      <linearGradient id="zv" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#00d4ff"/>
+                        <stop offset="100%" stopColor="#a855f7"/>
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                )}
+              </button>
+              <div className="mp-vol-track-wrap">
+                <div className="mp-vol-track-bg"/>
+                <div className="mp-vol-track-fill" style={{ width: `${volume * 100}%` }}/>
+                <input
+                  type="range"
+                  className="mp-vol-slider"
+                  min={0} max={1} step={0.02}
+                  value={volume}
+                  onChange={e => {
+                    const v = Number(e.target.value);
+                    setVolume(v);
+                    if (audioRef.current) audioRef.current.volume = v;
+                  }}
+                />
+              </div>
             </div>
             <div className="mp-dur">
               {currentTrack ? fmtDur(currentTrack.duration_seconds) : extTrack ? fmtDur(Math.round(extTrack.duration_ms/1000)) : ''}
