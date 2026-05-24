@@ -36,7 +36,7 @@ export default function HomePage({ db, currentTrack, isPlaying, onPlay, onAddToP
   const playlists = db.getPlaylists();
 
   const topPlaylists = [
-    { id: -1, name: 'Liked Music', songs: likedSongs, grad: 'linear-gradient(135deg,#7000ff,#ff0055)', icon: '♥' },
+    { id: -1, name: 'Liked Music', songs: likedSongs, grad: 'linear-gradient(135deg,#FFD600,#ff0055)', icon: '♥' },
     ...[...playlists].slice(0, 2).map((p, i) => ({
       id: p.playlist_id,
       name: p.playlist_name,
