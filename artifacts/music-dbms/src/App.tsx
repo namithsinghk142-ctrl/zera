@@ -331,24 +331,30 @@ export default function App() {
               <div className="mp-title">{displayTitle}</div>
               <div className="mp-artist">{displayArtist}</div>
             </div>
-            {currentTrack && (
-              <>
-                <button
-                  className={`mp-like${likedIds.has(currentTrack.song_id) ? ' liked' : ''}`}
-                  onClick={() => handleLike(currentTrack.song_id)}
-                  title="Like"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill={likedIds.has(currentTrack.song_id)?'var(--pink)':'none'} stroke={likedIds.has(currentTrack.song_id)?'var(--pink)':'var(--t3)'} strokeWidth="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                </button>
-                <button
-                  className="mp-like"
-                  onClick={() => handleAddToPlaylist(currentTrack.song_id)}
-                  title="Add to playlist"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--t3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                </button>
-              </>
-            )}
+            {(currentTrack || extTrack) && (() => {
+              const likeId = currentTrack ? currentTrack.song_id : extTrack!.id;
+              const isLiked = likedIds.has(likeId);
+              return (
+                <>
+                  <button
+                    className={`mp-like${isLiked ? ' liked' : ''}`}
+                    onClick={() => handleLike(likeId)}
+                    title="Like"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill={isLiked ? 'var(--pink)' : 'none'} stroke={isLiked ? 'var(--pink)' : 'var(--t3)'} strokeWidth="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                  </button>
+                  {currentTrack && (
+                    <button
+                      className="mp-like"
+                      onClick={() => handleAddToPlaylist(currentTrack.song_id)}
+                      title="Add to playlist"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--t3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </button>
+                  )}
+                </>
+              );
+            })()}
           </div>
 
           <div className="mp-controls">
