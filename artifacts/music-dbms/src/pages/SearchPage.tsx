@@ -15,6 +15,7 @@ interface Props {
   likedExtIds?: Set<number>;
   onLikeExt?: (t: ExternalTrack) => void;
   onAddToPlaylist?: (songId: number) => void;
+  onAddExtToPlaylist?: (t: ExternalTrack) => void;
 }
 
 function fmtMs(ms: number) {
@@ -38,7 +39,7 @@ function IcPlus() {
   );
 }
 
-export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlayExt, extTrack, onLike, likedIds = new Set(), likedExtIds = new Set(), onLikeExt, onAddToPlaylist }: Props) {
+export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlayExt, extTrack, onLike, likedIds = new Set(), likedExtIds = new Set(), onLikeExt, onAddToPlaylist, onAddExtToPlaylist }: Props) {
   const [query, setQuery]     = useState('');
   const [results, setResults] = useState<ExternalTrack[]>([]);
   const [loading, setLoading] = useState(false);
@@ -179,6 +180,13 @@ export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlay
                               onClick={e => { e.stopPropagation(); onLikeExt?.(t); }}
                             >
                               <IcHeart filled={likedExtIds.has(t.id)} />
+                            </button>
+                            <button
+                              className="sr-action-btn add-btn"
+                              title="Add to playlist"
+                              onClick={e => { e.stopPropagation(); onAddExtToPlaylist?.(t); }}
+                            >
+                              <IcPlus />
                             </button>
                           </div>
                         </div>

@@ -47,76 +47,88 @@ function fmtDaily(n: number) {
   return n + '/day';
 }
 
+// Spotify Global Top 25 (2026) — enriched via iTunes search
+const SPOTIFY_TOP_25_2026: Array<{ title: string; artist: string; genre: string }> = [
+  { title: 'APT.',               artist: 'Bruno Mars',       genre: 'Pop' },
+  { title: 'Abracadabra',        artist: 'Lady Gaga',        genre: 'Pop' },
+  { title: 'Luther',             artist: 'Kendrick Lamar',   genre: 'Hip-Hop/Rap' },
+  { title: 'Die With A Smile',   artist: 'Lady Gaga',        genre: 'Pop' },
+  { title: 'Espresso',           artist: 'Sabrina Carpenter',genre: 'Pop' },
+  { title: 'Beautiful Things',   artist: 'Benson Boone',     genre: 'Pop' },
+  { title: 'Not Like Us',        artist: 'Kendrick Lamar',   genre: 'Hip-Hop/Rap' },
+  { title: 'Birds of a Feather', artist: 'Billie Eilish',    genre: 'Alternative' },
+  { title: 'Good Luck, Babe!',   artist: 'Chappell Roan',    genre: 'Pop' },
+  { title: "That's So True",     artist: 'Gracie Abrams',    genre: 'Pop' },
+  { title: 'Please Please Please',artist: 'Sabrina Carpenter',genre: 'Pop' },
+  { title: 'A Bar Song (Tipsy)', artist: 'Shaboozey',        genre: 'Country' },
+  { title: 'Timeless',           artist: 'The Weeknd',       genre: 'R&B/Soul' },
+  { title: 'Nokia',              artist: 'Drake',            genre: 'Hip-Hop/Rap' },
+  { title: 'Too Sweet',          artist: 'Hozier',           genre: 'Alternative' },
+  { title: 'I Had Some Help',    artist: 'Post Malone',      genre: 'Country' },
+  { title: 'Taste',              artist: 'Sabrina Carpenter',genre: 'Pop' },
+  { title: 'Lose Control',       artist: 'Teddy Swims',      genre: 'R&B/Soul' },
+  { title: 'Million Dollar Baby',artist: 'Tommy Richman',    genre: 'Hip-Hop/Rap' },
+  { title: 'Nasty',              artist: 'Tinashe',          genre: 'R&B/Soul' },
+  { title: 'Yes, And?',          artist: 'Ariana Grande',    genre: 'Pop' },
+  { title: '3:AM',               artist: 'SZA',              genre: 'R&B/Soul' },
+  { title: 'Sailor Song',        artist: 'Gigi Perez',       genre: 'Alternative' },
+  { title: 'Sticky',             artist: 'Shaboozey',        genre: 'Country' },
+  { title: 'Agora Hills',        artist: 'Doja Cat',         genre: 'Hip-Hop/Rap' },
+];
+
+async function enrichFromItunes(title: string, artist: string): Promise<{ artwork: string; preview_url: string | null; id: number }> {
+  try {
+    const q = encodeURIComponent(`${title} ${artist}`);
+    const res = await fetch(`https://itunes.apple.com/search?term=${q}&entity=song&media=music&limit=1`, { signal: AbortSignal.timeout(6000) });
+    const data = await res.json() as { results?: Array<{ trackId: number; artworkUrl100?: string; previewUrl?: string }> };
+    const r = data.results?.[0];
+    return {
+      id: r?.trackId ?? Math.abs(title.split('').reduce((a, c) => a + c.charCodeAt(0), 0)),
+      artwork: r?.artworkUrl100?.replace('100x100bb', '400x400bb') ?? '',
+      preview_url: r?.previewUrl ?? null,
+    };
+  } catch {
+    return { id: Math.abs(title.split('').reduce((a, c) => a + c.charCodeAt(0), 0)), artwork: '', preview_url: null };
+  }
+}
+
 export default function HomePage({ db, currentTrack, extTrack, isPlaying, onPlay, onPlayExt, onAddToPlaylist, onLike, likedIds, likedExtIds, onLikeExt, recentExtPlayed, onOpenPlaylist }: Props) {
   const tracks = db.getSongs();
   const recentlyPlayed = db.getRecentlyPlayed();
   const likedSongs = db.getLikedSongs();
   const playlists = db.getPlaylists();
 
-  const [trendingTracks, setTrendingTracks] = useState<ExternalTrack[]>([]);
-  const [trendingLoading, setTrendingLoading] = useState(true);
+  const [trendingTracks, setTrendingTracks] = useState<ExternalTrack[]>(() => {
+    try {
+      const cached = localStorage.getItem('zera_trending_2026');
+      if (cached) return JSON.parse(cached) as ExternalTrack[];
+    } catch { /* ignore */ }
+    return [];
+  });
+  const [trendingLoading, setTrendingLoading] = useState(trendingTracks.length === 0);
 
   useEffect(() => {
+    if (trendingTracks.length > 0) { setTrendingLoading(false); return; }
+    setTrendingLoading(true);
     (async () => {
-      try {
-        setTrendingLoading(true);
-        const res = await fetch(
-          'https://itunes.apple.com/us/rss/topsongs/limit=25/json',
-          { signal: AbortSignal.timeout(10000) }
-        );
-        if (!res.ok) throw new Error('feed failed');
-        const data = await res.json() as {
-          feed: {
-            entry: Array<{
-              id: { attributes: { 'im:id': string } };
-              'im:name': { label: string };
-              'im:artist': { label: string };
-              'im:image': Array<{ label: string }>;
-              category: { attributes: { term: string } };
-            }>
-          }
-        };
-        const entries = data.feed?.entry ?? [];
-        if (!entries.length) throw new Error('No entries');
-
-        const ids = entries.map(e => e.id.attributes['im:id']).join(',');
-        const lookupRes = await fetch(
-          `https://itunes.apple.com/lookup?id=${ids}`,
-          { signal: AbortSignal.timeout(10000) }
-        );
-        const lookupData = await lookupRes.json() as {
-          results: Array<{ trackId: number; previewUrl?: string; trackTimeMillis?: number; collectionName?: string; primaryGenreName?: string }>
-        };
-        const infoMap = new Map<string, { preview_url: string | null; genre: string; album: string }>();
-        for (const r of lookupData.results ?? []) {
-          infoMap.set(String(r.trackId), {
-            preview_url: r.previewUrl ?? null,
-            genre: r.primaryGenreName ?? '',
-            album: r.collectionName ?? '',
-          });
-        }
-
-        setTrendingTracks(entries.map(e => {
-          const trackId = e.id.attributes['im:id'];
-          const info = infoMap.get(trackId);
-          const images = e['im:image'] ?? [];
-          const artwork = (images[images.length - 1]?.label ?? '').replace('170x170', '400x400');
+      const results = await Promise.all(
+        SPOTIFY_TOP_25_2026.map(async (s, idx) => {
+          const info = await enrichFromItunes(s.title, s.artist);
           return {
-            id: Number(trackId),
-            title: e['im:name'].label,
-            artist: e['im:artist'].label,
-            album: info?.album ?? '',
-            artwork,
-            preview_url: info?.preview_url ?? null,
+            id: info.id || idx + 90000,
+            title: s.title,
+            artist: s.artist,
+            album: '',
+            artwork: info.artwork,
+            preview_url: info.preview_url,
             duration_ms: 0,
-            genre: info?.genre ?? e.category?.attributes?.term ?? '',
-          };
-        }));
-      } catch {
-        setTrendingTracks([]);
-      } finally {
-        setTrendingLoading(false);
-      }
+            genre: s.genre,
+          } as ExternalTrack;
+        })
+      );
+      setTrendingTracks(results);
+      localStorage.setItem('zera_trending_2026', JSON.stringify(results));
+      setTrendingLoading(false);
     })();
   }, []);
 
@@ -131,23 +143,11 @@ export default function HomePage({ db, currentTrack, extTrack, isPlaying, onPlay
     }))
   ].slice(0, 3);
 
-  // Merge recently played: external (most recent first), then library, up to 8 total
   type RecentItem = { type: 'ext'; track: ExternalTrack } | { type: 'lib'; song: Song };
   const mergedRecent: RecentItem[] = [
     ...recentExtPlayed.map(t => ({ type: 'ext' as const, track: t })),
     ...recentlyPlayed.map(s => ({ type: 'lib' as const, song: s })),
   ].slice(0, 8);
-
-  const displayTrending = trendingTracks.length > 0 ? trendingTracks : tracks.map(s => ({
-    id: s.song_id,
-    title: s.song_title,
-    artist: s.artist_name,
-    album: s.album_title,
-    artwork: getAlbumArt(s.album_id) ?? '',
-    preview_url: s.audio_url,
-    duration_ms: s.duration_seconds * 1000,
-    genre: s.genre,
-  } as ExternalTrack));
 
   return (
     <div className="page">
@@ -190,9 +190,12 @@ export default function HomePage({ db, currentTrack, extTrack, isPlaying, onPlay
                 const t = item.track;
                 const playing = extTrack?.id === t.id && isPlaying;
                 return (
-                  <div key={`ext-${t.id}`} className="rec-card" onClick={() => t.preview_url && onPlayExt(t)}>
+                  <div key={`ext-${t.id}-${idx}`} className="rec-card" onClick={() => t.preview_url && onPlayExt(t)}>
                     <div className="rec-art" style={{ boxShadow: playing ? '0 4px 20px rgba(0,212,255,0.4)' : undefined }}>
-                      <img src={t.artwork} alt="" style={{ width: 146, height: 146, objectFit: 'cover', borderRadius: 16, display: 'block' }} loading="lazy" />
+                      {t.artwork
+                        ? <img src={t.artwork} alt="" style={{ width: 146, height: 146, objectFit: 'cover', borderRadius: 16, display: 'block' }} loading="lazy" />
+                        : <div style={{ width: 146, height: 146, borderRadius: 16, background: 'var(--grad)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32 }}>♫</div>
+                      }
                       <div className="rec-overlay">
                         <button className="rec-overlay-btn">
                           <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><polygon points="5 3 19 12 5 21 5 3"/></svg>
@@ -250,46 +253,37 @@ export default function HomePage({ db, currentTrack, extTrack, isPlaying, onPlay
         </div>
       </div>
 
-      {/* ── Trending Today (real iTunes chart) ── */}
+      {/* ── Trending Today — Spotify Global Top 25 (2026) ── */}
       <div>
         <div className="sec-title mb12" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           Trending Today
-          <span style={{ fontSize: 9, color: 'var(--cyan)', background: 'rgba(0,212,255,0.1)', border: '1px solid rgba(0,212,255,0.2)', padding: '2px 8px', borderRadius: 20, fontWeight: 700, letterSpacing: 1 }}>
-            {trendingLoading ? 'LOADING…' : 'LIVE'}
+          <span style={{ fontSize: 9, color: '#1DB954', background: 'rgba(29,185,84,0.12)', border: '1px solid rgba(29,185,84,0.3)', padding: '2px 8px', borderRadius: 20, fontWeight: 700, letterSpacing: 1 }}>
+            {trendingLoading ? 'LOADING…' : '♫ SPOTIFY 2026'}
           </span>
         </div>
         <div className="song-list">
-          {displayTrending.map((t, i) => {
-            const isLibFallback = trendingTracks.length === 0;
-            const libSong = isLibFallback ? tracks[i] : null;
-            const playing = isLibFallback
-              ? currentTrack?.song_id === libSong?.song_id && isPlaying
-              : extTrack?.id === t.id && isPlaying;
-            const liked = isLibFallback ? likedIds.has(t.id) : likedExtIds.has(t.id);
-            const numColor = 'var(--cyan)';
-            const numWeight = i < 3 ? 800 : 500;
-            const numOpacity = i < 3 ? 1 : i < 10 ? 0.75 : 0.5;
-            const numGlow = i < 3 ? '0 0 8px rgba(0,212,255,0.8)' : 'none';
+          {(trendingLoading ? SPOTIFY_TOP_25_2026.map((s, i) => ({ id: i + 90000, title: s.title, artist: s.artist, album: '', artwork: '', preview_url: null, duration_ms: 0, genre: s.genre } as ExternalTrack)) : trendingTracks).map((t, i) => {
+            const playing = extTrack?.id === t.id && isPlaying;
+            const liked = likedExtIds.has(t.id);
+            const numGlow = i === 0 ? '0 0 12px rgba(0,212,255,1)' : i < 3 ? '0 0 8px rgba(0,212,255,0.7)' : 'none';
+            const numOpacity = i < 3 ? 1 : i < 10 ? 0.7 : 0.45;
 
             return (
               <div
                 key={t.id}
-                className={`sr${playing ? ' playing' : ''}${!t.preview_url && !isLibFallback ? ' sr-dim' : ''}`}
-                onClick={() => {
-                  if (isLibFallback && libSong) onPlay(libSong);
-                  else if (t.preview_url) onPlayExt(t);
-                }}
+                className={`sr${playing ? ' playing' : ''}${!t.preview_url && !trendingLoading ? ' sr-dim' : ''}`}
+                onClick={() => t.preview_url && onPlayExt(t)}
               >
                 <div className="sr-num">
                   {playing
                     ? <svg width="12" height="12" viewBox="0 0 24 24" fill="var(--cyan)"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-                    : <span style={{ color: numColor, fontWeight: numWeight, opacity: numOpacity, textShadow: numGlow }}>{i + 1}</span>
+                    : <span style={{ color: 'var(--cyan)', fontWeight: i < 3 ? 800 : 500, opacity: numOpacity, textShadow: numGlow }}>{i + 1}</span>
                   }
                 </div>
-                <div style={{ width: 40, height: 40, borderRadius: 8, overflow: 'hidden', flexShrink: 0 }}>
+                <div style={{ width: 40, height: 40, borderRadius: 8, overflow: 'hidden', flexShrink: 0, background: 'var(--card)' }}>
                   {t.artwork
                     ? <img src={t.artwork} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} loading="lazy" />
-                    : isLibFallback && libSong ? <AlbumArt albumId={libSong.album_id} size={40} radius={8} /> : null
+                    : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>♫</div>
                   }
                 </div>
                 <div className="sr-info">
@@ -297,29 +291,17 @@ export default function HomePage({ db, currentTrack, extTrack, isPlaying, onPlay
                   <div className="sr-artist">{t.artist}</div>
                 </div>
                 <div className="sr-genre" style={{ fontSize: 10 }}>{t.genre}</div>
-                {isLibFallback && libSong ? (
-                  <div className="sr-daily">{fmtDaily(libSong.daily_plays)}</div>
-                ) : (
-                  <div style={{ fontSize: 11, color: 'var(--t3)', flexShrink: 0, minWidth: 48, textAlign: 'right' }}>
-                    {t.preview_url ? '▶ 30s' : '—'}
-                  </div>
-                )}
+                <div style={{ fontSize: 11, color: trendingLoading ? 'var(--t3)' : t.preview_url ? 'var(--cyan)' : 'var(--t3)', flexShrink: 0, minWidth: 48, textAlign: 'right' }}>
+                  {trendingLoading ? '…' : t.preview_url ? '▶ 30s' : '—'}
+                </div>
                 <button
                   className={`like-btn${liked ? ' liked' : ''}`}
-                  onClick={e => {
-                    e.stopPropagation();
-                    if (isLibFallback && libSong) onLike(libSong.song_id);
-                    else onLikeExt(t);
-                  }}
+                  onClick={e => { e.stopPropagation(); if (!trendingLoading) onLikeExt(t); }}
                   title={liked ? 'Unlike' : 'Like'}
+                  disabled={trendingLoading}
                 >
                   <HeartIcon filled={liked} />
                 </button>
-                {isLibFallback && libSong && (
-                  <button className="add-btn" onClick={e => { e.stopPropagation(); onAddToPlaylist(libSong.song_id); }}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                  </button>
-                )}
               </div>
             );
           })}

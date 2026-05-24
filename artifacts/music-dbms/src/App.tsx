@@ -58,13 +58,35 @@ export default function App() {
   const [volume, setVolume]       = useState(1);
   const [, forceUpdate]           = useState(0);
   const [addPlModal, setAddPlModal] = useState<number | null>(null);
-  const [likedExtIds, setLikedExtIds] = useState<Set<number>>(new Set());
-  const extTracksMapRef = useRef<Map<number, ExternalTrack>>(new Map());
-  const [recentExtPlayed, setRecentExtPlayed] = useState<ExternalTrack[]>([]);
+  const [likedExtIds, setLikedExtIds] = useState<Set<number>>(() => {
+    try { return new Set<number>(JSON.parse(localStorage.getItem('zera_liked_ext') ?? '[]')); }
+    catch { return new Set(); }
+  });
+  const extTracksMapRef = useRef<Map<number, ExternalTrack>>((() => {
+    try {
+      const tracks: ExternalTrack[] = JSON.parse(localStorage.getItem('zera_ext_tracks') ?? '[]');
+      return new Map(tracks.map(t => [t.id, t]));
+    } catch { return new Map(); }
+  })());
+  const extPlaylistMapRef = useRef<Map<number, ExternalTrack[]>>((() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('zera_ext_playlists') ?? '{}') as Record<string, ExternalTrack[]>;
+      return new Map(Object.entries(raw).map(([k, v]) => [Number(k), v]));
+    } catch { return new Map(); }
+  })());
+  const [recentExtPlayed, setRecentExtPlayed] = useState<ExternalTrack[]>(() => {
+    try { return JSON.parse(localStorage.getItem('zera_recent_ext') ?? '[]') as ExternalTrack[]; }
+    catch { return []; }
+  });
   const [viewPlaylistId, setViewPlaylistId] = useState<number | null>(null);
   const [trackInfoOpen, setTrackInfoOpen] = useState(false);
+  const [likedMusicOpen, setLikedMusicOpen] = useState(false);
+  const [addExtPlTrack, setAddExtPlTrack] = useState<ExternalTrack | null>(null);
 
-  const [profile, setProfile] = useState<UserProfile>({ name: 'zera_user', mobile: '', avatarUrl: '' });
+  const [profile, setProfile] = useState<UserProfile>(() => {
+    try { return JSON.parse(localStorage.getItem('zera_profile') ?? '') as UserProfile; }
+    catch { return { name: 'zera_user', mobile: '', avatarUrl: '' }; }
+  });
   const [editProfile, setEditProfile] = useState<UserProfile>({ name: '', mobile: '', avatarUrl: '' });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -140,7 +162,12 @@ export default function App() {
     audio.src = t.preview_url;
     audio.play().catch(() => {});
     extTracksMapRef.current.set(t.id, t);
-    setRecentExtPlayed(prev => [t, ...prev.filter(x => x.id !== t.id)].slice(0, 20));
+    localStorage.setItem('zera_ext_tracks', JSON.stringify([...extTracksMapRef.current.values()]));
+    setRecentExtPlayed(prev => {
+      const next = [t, ...prev.filter(x => x.id !== t.id)].slice(0, 20);
+      localStorage.setItem('zera_recent_ext', JSON.stringify(next));
+      return next;
+    });
   }, []);
 
   const handleToggle = useCallback(() => {
@@ -174,12 +201,25 @@ export default function App() {
 
   const handleLikeExt = useCallback((t: ExternalTrack) => {
     extTracksMapRef.current.set(t.id, t);
+    localStorage.setItem('zera_ext_tracks', JSON.stringify([...extTracksMapRef.current.values()]));
     setLikedExtIds(prev => {
       const next = new Set(prev);
       if (next.has(t.id)) next.delete(t.id);
       else next.add(t.id);
+      localStorage.setItem('zera_liked_ext', JSON.stringify([...next]));
       return next;
     });
+  }, []);
+
+  const handleAddExtToPlaylist = useCallback((t: ExternalTrack, playlistId: number) => {
+    extTracksMapRef.current.set(t.id, t);
+    const cur = extPlaylistMapRef.current.get(playlistId) ?? [];
+    if (cur.some(x => x.id === t.id)) return;
+    extPlaylistMapRef.current.set(playlistId, [...cur, t]);
+    const obj: Record<string, ExternalTrack[]> = {};
+    extPlaylistMapRef.current.forEach((v, k) => { obj[String(k)] = v; });
+    localStorage.setItem('zera_ext_playlists', JSON.stringify(obj));
+    localStorage.setItem('zera_ext_tracks', JSON.stringify([...extTracksMapRef.current.values()]));
   }, []);
 
   const createPlaylist = () => {
@@ -194,7 +234,9 @@ export default function App() {
     setProfileOpen(true);
   };
   const saveProfile = () => {
-    setProfile({ ...editProfile });
+    const p = { ...editProfile };
+    setProfile(p);
+    localStorage.setItem('zera_profile', JSON.stringify(p));
     setProfileOpen(false);
   };
   const handleAvatarFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -264,7 +306,7 @@ export default function App() {
         {/* Liked Music */}
         <div className="sb-section">
           <div className="sb-label">Your Library</div>
-          <button className="sb-item sb-liked" onClick={() => setSidebarOpen(false)}>
+          <button className="sb-item sb-liked" onClick={() => { setLikedMusicOpen(true); setSidebarOpen(false); }}>
             <div style={{ width: 34, height: 34, borderRadius: 8, background: 'linear-gradient(135deg,#8B2BE2,#ff0055)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="white" stroke="none"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
             </div>
@@ -325,7 +367,7 @@ export default function App() {
       {/* ── PAGES ── */}
       <main className={`content${hasTrack ? ' with-player' : ''}`}>
         {page === 'home'    && <HomePage    db={db} currentTrack={currentTrack} extTrack={extTrack} isPlaying={isPlaying} onPlay={handlePlay} onPlayExt={handlePlayExt} onAddToPlaylist={handleAddToPlaylist} onLike={handleLike} likedIds={likedIds} likedExtIds={likedExtIds} onLikeExt={handleLikeExt} recentExtPlayed={recentExtPlayed} extTracksMap={extTracksMapRef.current} onOpenPlaylist={id => setViewPlaylistId(id)} />}
-        {page === 'search'  && <SearchPage  db={db} currentTrack={currentTrack} isPlaying={isPlaying} onPlay={handlePlay} onPlayExt={handlePlayExt} extTrack={extTrack} onLike={handleLike} likedIds={likedIds} likedExtIds={likedExtIds} onLikeExt={handleLikeExt} onAddToPlaylist={handleAddToPlaylist} />}
+        {page === 'search'  && <SearchPage  db={db} currentTrack={currentTrack} isPlaying={isPlaying} onPlay={handlePlay} onPlayExt={handlePlayExt} extTrack={extTrack} onLike={handleLike} likedIds={likedIds} likedExtIds={likedExtIds} onLikeExt={handleLikeExt} onAddToPlaylist={handleAddToPlaylist} onAddExtToPlaylist={t => setAddExtPlTrack(t)} />}
         {page === 'explore' && <ExplorePage onPlayExt={handlePlayExt} extTrack={extTrack} />}
       </main>
 
@@ -354,24 +396,34 @@ export default function App() {
               <div className="mp-artist">{displayArtist}</div>
             </div>
             {(currentTrack || extTrack) && (() => {
-              const likeId = currentTrack ? currentTrack.song_id : extTrack!.id;
-              const isLiked = likedIds.has(likeId);
+              const isLiked = currentTrack ? likedIds.has(currentTrack.song_id) : likedExtIds.has(extTrack!.id);
               return (
                 <>
                   <button
                     className={`mp-like${isLiked ? ' liked' : ''}`}
-                    onClick={() => handleLike(likeId)}
+                    onClick={() => currentTrack ? handleLike(currentTrack.song_id) : handleLikeExt(extTrack!)}
                     title="Like"
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill={isLiked ? 'var(--pink)' : 'none'} stroke={isLiked ? 'var(--pink)' : 'var(--t3)'} strokeWidth="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                   </button>
-                  <button
-                    className="mp-like"
-                    onClick={() => handleAddToPlaylist(currentTrack ? currentTrack.song_id : extTrack!.id)}
-                    title="Add to playlist"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--t3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                  </button>
+                  {currentTrack && (
+                    <button
+                      className="mp-like"
+                      onClick={() => handleAddToPlaylist(currentTrack.song_id)}
+                      title="Add to playlist"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--t3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </button>
+                  )}
+                  {extTrack && (
+                    <button
+                      className="mp-like"
+                      onClick={() => setAddExtPlTrack(extTrack)}
+                      title="Add to playlist"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--t3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </button>
+                  )}
                 </>
               );
             })()}
@@ -535,12 +587,25 @@ export default function App() {
         <PlaylistViewModal
           playlistId={viewPlaylistId}
           currentTrack={currentTrack}
+          extTrack={extTrack}
           isPlaying={isPlaying}
           onPlay={handlePlay}
+          onPlayExt={handlePlayExt}
           onClose={() => setViewPlaylistId(null)}
           onChanged={() => forceUpdate(n => n + 1)}
           likedIds={likedIds}
           onLike={handleLike}
+          likedExtIds={likedExtIds}
+          onLikeExt={handleLikeExt}
+          extTracks={extPlaylistMapRef.current.get(viewPlaylistId) ?? []}
+          onRemoveExt={t => {
+            const cur = extPlaylistMapRef.current.get(viewPlaylistId) ?? [];
+            extPlaylistMapRef.current.set(viewPlaylistId, cur.filter(x => x.id !== t.id));
+            const obj: Record<string, ExternalTrack[]> = {};
+            extPlaylistMapRef.current.forEach((v, k) => { obj[String(k)] = v; });
+            localStorage.setItem('zera_ext_playlists', JSON.stringify(obj));
+            forceUpdate(n => n + 1);
+          }}
         />
       )}
 
@@ -572,6 +637,110 @@ export default function App() {
                 </button>
               </div>
               <button className="pp-cancel" style={{ marginTop: 4 }} onClick={() => setAddPlModal(null)}>Cancel</button>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ── LIKED MUSIC MODAL ── */}
+      {likedMusicOpen && (() => {
+        const libLiked = db.getLikedSongs();
+        const extLiked = [...likedExtIds].map(id => extTracksMapRef.current.get(id)).filter(Boolean) as ExternalTrack[];
+        return (
+          <div className="popup-overlay" onClick={e => { if (e.target === e.currentTarget) setLikedMusicOpen(false); }}>
+            <div className="popup-box pl-view-box">
+              <div className="pl-view-header" style={{ background: 'linear-gradient(135deg,#8B2BE2,#ff0055)' }}>
+                <button className="icon-btn pl-back-btn" onClick={() => setLikedMusicOpen(false)}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: 18, color: 'white' }}>Liked Music</div>
+                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 2 }}>{libLiked.length + extLiked.length} songs</div>
+                </div>
+              </div>
+              <div className="pl-song-list" style={{ overflowY: 'auto', flex: 1 }}>
+                {libLiked.length === 0 && extLiked.length === 0 && (
+                  <div className="empty-state" style={{ padding: '32px 0' }}>
+                    <div style={{ fontSize: 32, marginBottom: 8 }}>♥</div>
+                    <div style={{ fontSize: 13, color: 'var(--t2)' }}>Like songs to see them here</div>
+                  </div>
+                )}
+                {libLiked.map((s, i) => {
+                  const art = getAlbumArt(s.album_id);
+                  const st = getArtistStyle(s.album_id);
+                  const playing = currentTrack?.song_id === s.song_id && isPlaying;
+                  return (
+                    <div key={`lib-${s.song_id}`} className={`pl-song-row${playing ? ' playing' : ''}`} onClick={() => { handlePlay(s); setLikedMusicOpen(false); }}>
+                      <div className="pl-song-num">{playing ? <svg width="11" height="11" viewBox="0 0 24 24" fill="var(--cyan)"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> : i + 1}</div>
+                      <div style={{ width: 38, height: 38, borderRadius: 8, overflow: 'hidden', background: st.grad, flexShrink: 0 }}>
+                        {art && <img src={art} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: playing ? 'var(--cyan)' : 'var(--text)' }}>{s.song_title}</div>
+                        <div style={{ fontSize: 11, color: 'var(--t2)', marginTop: 2 }}>{s.artist_name}</div>
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--t3)', flexShrink: 0 }}>{fmtDur(s.duration_seconds)}</div>
+                      <button className="pl-like-btn liked" onClick={e => { e.stopPropagation(); handleLike(s.song_id); }}>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="var(--pink)" stroke="var(--pink)" strokeWidth="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                      </button>
+                    </div>
+                  );
+                })}
+                {extLiked.map((t, i) => {
+                  const playing = extTrack?.id === t.id && isPlaying;
+                  return (
+                    <div key={`ext-${t.id}`} className={`pl-song-row${playing ? ' playing' : ''}`} onClick={() => { handlePlayExt(t); setLikedMusicOpen(false); }}>
+                      <div className="pl-song-num">{playing ? <svg width="11" height="11" viewBox="0 0 24 24" fill="var(--cyan)"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> : libLiked.length + i + 1}</div>
+                      <div style={{ width: 38, height: 38, borderRadius: 8, overflow: 'hidden', flexShrink: 0 }}>
+                        <img src={t.artwork} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: playing ? 'var(--cyan)' : 'var(--text)' }}>{t.title}</div>
+                        <div style={{ fontSize: 11, color: 'var(--t2)', marginTop: 2 }}>{t.artist}</div>
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--t3)', flexShrink: 0 }}>iTunes</div>
+                      <button className="pl-like-btn liked" onClick={e => { e.stopPropagation(); handleLikeExt(t); }}>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="var(--pink)" stroke="var(--pink)" strokeWidth="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ── ADD EXT TO PLAYLIST MODAL ── */}
+      {addExtPlTrack !== null && (() => {
+        const playlists = db.getPlaylists();
+        return (
+          <div className="popup-overlay" onClick={e => { if (e.target === e.currentTarget) setAddExtPlTrack(null); }}>
+            <div className="popup-box" style={{ maxWidth: 340 }}>
+              <div className="popup-ttl">Add to Playlist</div>
+              <div style={{ fontSize: 12, color: 'var(--t2)', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
+                {addExtPlTrack.artwork && <img src={addExtPlTrack.artwork} alt="" style={{ width: 36, height: 36, borderRadius: 6, objectFit: 'cover' }} />}
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{addExtPlTrack.title} · {addExtPlTrack.artist}</span>
+              </div>
+              {playlists.length === 0 ? (
+                <div style={{ textAlign: 'center', color: 'var(--t2)', fontSize: 13, padding: '12px 0' }}>No playlists yet. Create one first!</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 280, overflowY: 'auto' }}>
+                  {playlists.map((p, i) => {
+                    const inPl = (extPlaylistMapRef.current.get(p.playlist_id) ?? []).some(x => x.id === addExtPlTrack.id);
+                    return (
+                      <button key={p.playlist_id}
+                        onClick={() => { if (!inPl) { handleAddExtToPlaylist(addExtPlTrack, p.playlist_id); forceUpdate(n => n+1); } setAddExtPlTrack(null); }}
+                        style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', borderRadius: 10, background: inPl ? 'rgba(0,212,255,0.08)' : 'var(--card)', border: `1px solid ${inPl ? 'rgba(0,212,255,0.3)' : 'var(--border)'}`, cursor: inPl ? 'default' : 'pointer', color: 'var(--text)' }}>
+                        <div style={{ width: 30, height: 30, borderRadius: 6, background: PLAYLIST_STYLES[i % 4].grad, flexShrink: 0 }} />
+                        <div style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13, fontWeight: 600 }}>{p.playlist_name}</div>
+                        {inPl && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <button className="pp-cancel" style={{ marginTop: 12 }} onClick={() => setAddExtPlTrack(null)}>Cancel</button>
             </div>
           </div>
         );
