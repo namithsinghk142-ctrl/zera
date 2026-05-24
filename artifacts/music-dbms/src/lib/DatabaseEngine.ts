@@ -268,6 +268,20 @@ class DatabaseEngine {
     }
   }
 
+  removeSongFromPlaylist(playlistId: number, songId: number) {
+    const start = performance.now();
+    const playlist = this.playlists.find(p => p.id === playlistId);
+    const before = this.playlist_songs.length;
+    this.playlist_songs = this.playlist_songs.filter(ps => !(ps.playlist_id === playlistId && ps.song_id === songId));
+    if (playlist && this.playlist_songs.length < before) {
+      playlist.song_count = Math.max(0, playlist.song_count - 1);
+      const song = this.songs.find(s => s.id === songId);
+      if (song) playlist.total_duration_seconds = Math.max(0, playlist.total_duration_seconds - song.duration_seconds);
+      this.logSQL(`DELETE FROM playlist_songs WHERE playlist_id=${playlistId} AND song_id=${songId};`, performance.now() - start, 'COMMIT', `Removed song from playlist.`);
+      this.notify();
+    }
+  }
+
   mergePlaylists(sourceId: number, destId: number) {
     const start = performance.now();
     try {
