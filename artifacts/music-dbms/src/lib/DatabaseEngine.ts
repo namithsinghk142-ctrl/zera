@@ -82,6 +82,16 @@ export interface Playlist {
   created_at: string;
 }
 
+const STORAGE_KEY = 'sonicbase_db_v1';
+
+interface PersistedState {
+  songs: typeof INITIAL_SONGS;
+  playlists: typeof INITIAL_PLAYLISTS;
+  playlist_songs: typeof INITIAL_PLAYLIST_SONGS;
+  recentlyPlayedIds: number[];
+  likedSongIds: number[];
+}
+
 class DatabaseEngine {
   users: typeof INITIAL_USERS;
   artists: typeof INITIAL_ARTISTS;
@@ -96,17 +106,45 @@ class DatabaseEngine {
   likedSongIds: Set<number>;
 
   constructor() {
-    this.users = [];
-    this.artists = [];
-    this.albums = [];
-    this.songs = [];
-    this.playlists = [];
-    this.playlist_songs = [];
+    this.users = JSON.parse(JSON.stringify(INITIAL_USERS));
+    this.artists = JSON.parse(JSON.stringify(INITIAL_ARTISTS));
+    this.albums = JSON.parse(JSON.stringify(INITIAL_ALBUMS));
+    this.songs = JSON.parse(JSON.stringify(INITIAL_SONGS));
+    this.playlists = JSON.parse(JSON.stringify(INITIAL_PLAYLISTS));
+    this.playlist_songs = JSON.parse(JSON.stringify(INITIAL_PLAYLIST_SONGS));
     this.sqlLogs = [];
     this.listeners = [];
     this.recentlyPlayedIds = [];
     this.likedSongIds = new Set();
-    this.reset();
+    this._load();
+  }
+
+  private _save() {
+    try {
+      const state: PersistedState = {
+        songs: this.songs,
+        playlists: this.playlists,
+        playlist_songs: this.playlist_songs,
+        recentlyPlayedIds: this.recentlyPlayedIds,
+        likedSongIds: Array.from(this.likedSongIds),
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+    }
+  }
+
+  private _load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const state: PersistedState = JSON.parse(raw);
+      if (state.songs)            this.songs            = state.songs;
+      if (state.playlists)        this.playlists        = state.playlists;
+      if (state.playlist_songs)   this.playlist_songs   = state.playlist_songs;
+      if (state.recentlyPlayedIds) this.recentlyPlayedIds = state.recentlyPlayedIds;
+      if (state.likedSongIds)     this.likedSongIds     = new Set(state.likedSongIds);
+    } catch {
+    }
   }
 
   reset() {
@@ -119,6 +157,7 @@ class DatabaseEngine {
     this.sqlLogs        = [];
     this.recentlyPlayedIds = [];
     this.likedSongIds   = new Set();
+    localStorage.removeItem(STORAGE_KEY);
     this.notify();
   }
 
@@ -127,7 +166,10 @@ class DatabaseEngine {
     return () => { this.listeners = this.listeners.filter(cb => cb !== callback); };
   }
 
-  notify() { this.listeners?.forEach(cb => cb()); }
+  notify() {
+    this._save();
+    this.listeners?.forEach(cb => cb());
+  }
 
   logSQL(statement: string, duration_ms: number, status: string, details = '') {
     const log: SqlLog = {
