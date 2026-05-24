@@ -55,6 +55,7 @@ export default function App() {
   const [likedIds, setLikedIds]   = useState<Set<number>>(new Set());
   const [shuffle, setShuffle]     = useState(false);
   const [repeat, setRepeat]       = useState(false);
+  const [volume, setVolume]       = useState(1);
   const [, forceUpdate]           = useState(0);
   const [addPlModal, setAddPlModal] = useState<number | null>(null);
   const [viewPlaylistId, setViewPlaylistId] = useState<number | null>(null);
@@ -390,6 +391,26 @@ export default function App() {
             <div className={`mp-wave${isPlaying ? ' on' : ''}`}>
               <div className="wb"/><div className="wb"/><div className="wb"/>
               <div className="wb"/><div className="wb"/>
+            </div>
+            <div className="mp-vol">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--t3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                {volume === 0
+                  ? <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></>
+                  : volume < 0.5
+                  ? <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></>
+                  : <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></>}
+              </svg>
+              <input
+                type="range"
+                className="mp-vol-slider"
+                min={0} max={1} step={0.02}
+                value={volume}
+                onChange={e => {
+                  const v = Number(e.target.value);
+                  setVolume(v);
+                  if (audioRef.current) audioRef.current.volume = v;
+                }}
+              />
             </div>
             <div className="mp-dur">
               {currentTrack ? fmtDur(currentTrack.duration_seconds) : extTrack ? fmtDur(Math.round(extTrack.duration_ms/1000)) : ''}

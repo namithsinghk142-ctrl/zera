@@ -8,28 +8,33 @@ const SECTIONS = [
     queries: [
       {
         label: 'Insert Users',
-        sql: `INSERT INTO users (username, email, status) VALUES
-  ('python_papi', 'papi@python.io', 'Active'),
-  ('dj_nugget', 'nugget@rdbms.org', 'Active'),
-  ('synth_wave_fan', 'synth@retro.net', 'Active');`,
-        note: 'Seeds 3 active users into the system catalog.'
+        sql: `INSERT ALL
+  INTO users (username, email, status) VALUES ('python_papi', 'papi@python.io', 'Active')
+  INTO users (username, email, status) VALUES ('dj_nugget', 'nugget@rdbms.org', 'Active')
+  INTO users (username, email, status) VALUES ('synth_wave_fan', 'synth@retro.net', 'Active')
+SELECT 1 FROM DUAL;`,
+        note: 'Oracle INSERT ALL seeds multiple rows in a single statement using SELECT FROM DUAL.'
       },
       {
         label: 'Insert Artists',
-        sql: `INSERT INTO artists (name, genre, bio) VALUES
-  ('Daft Punk', 'Electronic', 'Legendary French electronic music duo...'),
-  ('The Weeknd', 'Pop/R&B', 'Canadian singer-songwriter...'),
-  ('Hans Zimmer', 'Soundtrack', 'Academy Award-winning German composer...');`,
-        note: 'Seeds artist records with genre metadata.'
+        sql: `INSERT ALL
+  INTO artists (name, genre, bio) VALUES ('Daft Punk', 'Electronic', 'Legendary French electronic music duo...')
+  INTO artists (name, genre, bio) VALUES ('The Weeknd', 'Pop/R&B', 'Canadian singer-songwriter...')
+  INTO artists (name, genre, bio) VALUES ('Hans Zimmer', 'Soundtrack', 'Academy Award-winning German composer...')
+SELECT 1 FROM DUAL;`,
+        note: 'Seeds artist records with genre metadata via Oracle INSERT ALL.'
       },
       {
         label: 'Insert Songs',
-        sql: `INSERT INTO songs (title, album_id, duration_seconds, play_count, genre)
-VALUES
-  ('Blinding Lights', 2, 200, 250000, 'Synthwave'),
-  ('Get Lucky', 1, 369, 142000, 'Disco/Funk'),
-  ('Nightcall', 5, 258, 130000, 'Synthwave');`,
-        note: 'Songs linked to albums via album_id FK.'
+        sql: `INSERT ALL
+  INTO songs (title, album_id, duration_seconds, play_count, genre)
+    VALUES ('Blinding Lights', 2, 200, 250000, 'Synthwave')
+  INTO songs (title, album_id, duration_seconds, play_count, genre)
+    VALUES ('Get Lucky', 1, 369, 142000, 'Disco/Funk')
+  INTO songs (title, album_id, duration_seconds, play_count, genre)
+    VALUES ('Nightcall', 5, 258, 130000, 'Synthwave')
+SELECT 1 FROM DUAL;`,
+        note: 'Songs linked to albums via album_id FK. Oracle uses INSERT ALL for multi-row inserts.'
       }
     ]
   },
@@ -39,35 +44,35 @@ VALUES
     queries: [
       {
         label: 'vw_trending_tracks',
-        sql: `CREATE VIEW vw_trending_tracks AS
+        sql: `CREATE OR REPLACE VIEW vw_trending_tracks AS
 SELECT
-  s.id AS song_id,
-  s.title AS song_title,
-  a.name AS artist_name,
-  al.title AS album_title,
+  s.id          AS song_id,
+  s.title       AS song_title,
+  a.name        AS artist_name,
+  al.title      AS album_title,
   s.duration_seconds,
   s.play_count,
   s.genre
 FROM songs s
-JOIN albums al ON s.album_id = al.id
+JOIN albums  al ON s.album_id  = al.id
 JOIN artists a  ON al.artist_id = a.id
 ORDER BY s.play_count DESC;`,
-        note: 'Denormalized view joining songs → albums → artists, sorted by popularity.'
+        note: 'CREATE OR REPLACE VIEW is Oracle syntax. Denormalized view joining songs → albums → artists, sorted by popularity.'
       },
       {
         label: 'vw_playlist_directory',
-        sql: `CREATE VIEW vw_playlist_directory AS
+        sql: `CREATE OR REPLACE VIEW vw_playlist_directory AS
 SELECT
-  p.id AS playlist_id,
-  p.name AS playlist_name,
+  p.id          AS playlist_id,
+  p.name        AS playlist_name,
   p.description,
-  u.username AS owner_name,
+  u.username    AS owner_name,
   p.song_count,
   p.total_duration_seconds,
   p.created_at
 FROM playlists p
 JOIN users u ON p.user_id = u.id;`,
-        note: 'Joins playlists to their owners. song_count is maintained by triggers.'
+        note: 'Joins playlists to their owners. song_count is maintained by Oracle triggers automatically.'
       }
     ]
   },
@@ -77,7 +82,7 @@ JOIN users u ON p.user_id = u.id;`,
     queries: [
       {
         label: 'AFTER INSERT Trigger',
-        sql: `CREATE TRIGGER fn_playlist_song_added
+        sql: `CREATE OR REPLACE TRIGGER fn_playlist_song_added
 AFTER INSERT ON playlist_songs
 FOR EACH ROW
 BEGIN
@@ -85,20 +90,20 @@ BEGIN
   SET
     song_count = song_count + 1,
     total_duration_seconds = total_duration_seconds + (
-      SELECT duration_seconds FROM songs WHERE id = NEW.song_id
+      SELECT duration_seconds FROM songs WHERE id = :NEW.song_id
     )
-  WHERE id = NEW.playlist_id;
+  WHERE id = :NEW.playlist_id;
 
-  INSERT INTO audit_log (action_type, table_name, details, executed_by, timestamp)
+  INSERT INTO audit_log (action_type, table_name, details, executed_by, created_at)
   VALUES ('INSERT_SONG', 'playlist_songs',
-          'Track ID ' || NEW.song_id || ' added to Playlist ID ' || NEW.playlist_id,
-          'SQLITE_TRIGGER', CURRENT_TIMESTAMP);
+          'Track ID ' || :NEW.song_id || ' added to Playlist ID ' || :NEW.playlist_id,
+          'ORACLE_TRIGGER', SYSTIMESTAMP);
 END;`,
-        note: 'Fires on every playlist_songs INSERT. Updates denormalized counters atomically.'
+        note: 'Oracle uses :NEW pseudo-record (not NEW.col). SYSTIMESTAMP replaces CURRENT_TIMESTAMP. Fires on every playlist_songs INSERT.'
       },
       {
         label: 'AFTER DELETE Trigger',
-        sql: `CREATE TRIGGER fn_playlist_song_removed
+        sql: `CREATE OR REPLACE TRIGGER fn_playlist_song_removed
 AFTER DELETE ON playlist_songs
 FOR EACH ROW
 BEGIN
@@ -106,16 +111,16 @@ BEGIN
   SET
     song_count = song_count - 1,
     total_duration_seconds = total_duration_seconds - (
-      SELECT duration_seconds FROM songs WHERE id = OLD.song_id
+      SELECT duration_seconds FROM songs WHERE id = :OLD.song_id
     )
-  WHERE id = OLD.playlist_id;
+  WHERE id = :OLD.playlist_id;
 
-  INSERT INTO audit_log (action_type, table_name, details, executed_by, timestamp)
+  INSERT INTO audit_log (action_type, table_name, details, executed_by, created_at)
   VALUES ('DELETE_SONG', 'playlist_songs',
-          'Track ID ' || OLD.song_id || ' removed from Playlist ID ' || OLD.playlist_id,
-          'SQLITE_TRIGGER', CURRENT_TIMESTAMP);
+          'Track ID ' || :OLD.song_id || ' removed from Playlist ID ' || :OLD.playlist_id,
+          'ORACLE_TRIGGER', SYSTIMESTAMP);
 END;`,
-        note: 'Mirror of the INSERT trigger. Decrements counters and logs the removal.'
+        note: 'Oracle uses :OLD pseudo-record for deleted row values. Mirror of the INSERT trigger — decrements counters and logs the removal.'
       }
     ]
   },
@@ -127,61 +132,75 @@ END;`,
         label: 'sp_add_song_safely',
         sql: `-- Stored Procedure: sp_add_song_safely
 -- Validates all constraints before committing the insert.
-CREATE PROCEDURE sp_add_song_safely(IN p_playlist_id INT, IN p_song_id INT)
+CREATE OR REPLACE PROCEDURE sp_add_song_safely(
+  p_playlist_id IN NUMBER,
+  p_song_id     IN NUMBER
+)
+IS
+  v_exists     NUMBER;
+  v_song_count NUMBER;
 BEGIN
-  DECLARE EXIT HANDLER FOR SQLEXCEPTION
-  BEGIN ROLLBACK; RESIGNAL; END;
-
-  START TRANSACTION;
-
   -- 1. Verify playlist exists
-  IF NOT EXISTS (SELECT 1 FROM playlists WHERE id = p_playlist_id)
-    THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Playlist not found.';
+  SELECT COUNT(*) INTO v_exists FROM playlists WHERE id = p_playlist_id;
+  IF v_exists = 0 THEN
+    RAISE_APPLICATION_ERROR(-20001, 'Playlist not found.');
   END IF;
 
   -- 2. Check for duplicate
-  IF EXISTS (SELECT 1 FROM playlist_songs
-             WHERE playlist_id = p_playlist_id AND song_id = p_song_id)
-    THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Duplicate entry (Unique Constraint).';
+  SELECT COUNT(*) INTO v_exists
+  FROM playlist_songs
+  WHERE playlist_id = p_playlist_id AND song_id = p_song_id;
+  IF v_exists > 0 THEN
+    RAISE_APPLICATION_ERROR(-20002, 'Duplicate entry (Unique Constraint).');
   END IF;
 
   -- 3. Check song limit
-  IF (SELECT song_count FROM playlists WHERE id = p_playlist_id) >= 20
-    THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Playlist full (max 20 songs).';
+  SELECT song_count INTO v_song_count FROM playlists WHERE id = p_playlist_id;
+  IF v_song_count >= 20 THEN
+    RAISE_APPLICATION_ERROR(-20003, 'Playlist full (max 20 songs).');
   END IF;
 
   INSERT INTO playlist_songs (playlist_id, song_id, added_at)
-  VALUES (p_playlist_id, p_song_id, NOW());
+  VALUES (p_playlist_id, p_song_id, SYSDATE);
 
   COMMIT;
-END;`,
-        note: 'Full ACID procedure with EXIT HANDLER for automatic ROLLBACK on any error.'
+EXCEPTION
+  WHEN OTHERS THEN
+    ROLLBACK;
+    RAISE;
+END sp_add_song_safely;`,
+        note: 'Oracle uses RAISE_APPLICATION_ERROR instead of SIGNAL SQLSTATE. IS/DECLARE block, EXCEPTION WHEN OTHERS for automatic ROLLBACK on any error.'
       },
       {
         label: 'tx_deactivate_user (ROLLBACK Demo)',
         sql: `-- Transaction: Deactivate user with cascading deletes
 -- Toggle forceFailure to trigger a deliberate ROLLBACK.
-
-BEGIN TRANSACTION;
-
-  -- Step 1: Status update (will fail if CHECK constraint violated)
-  UPDATE users SET status = 'Deactivated' WHERE id = :userId;
+DECLARE
+  v_user_id NUMBER := :userId;
+BEGIN
+  -- Step 1: Status update (fails if CHECK constraint violated)
+  UPDATE users SET status = 'Deactivated' WHERE id = v_user_id;
 
   -- Step 2: Cascade-delete owned playlists
   DELETE FROM playlist_songs
-  WHERE playlist_id IN (SELECT id FROM playlists WHERE user_id = :userId);
+  WHERE playlist_id IN (SELECT id FROM playlists WHERE user_id = v_user_id);
 
-  DELETE FROM playlists WHERE user_id = :userId;
+  DELETE FROM playlists WHERE user_id = v_user_id;
 
   -- Step 3: Audit log
-  INSERT INTO audit_log (action_type, table_name, details, executed_by, timestamp)
+  INSERT INTO audit_log (action_type, table_name, details, executed_by, created_at)
   VALUES ('DEACTIVATE_USER', 'users',
           'User deactivated, playlists purged.',
-          'ADMIN_PORTAL', NOW());
+          'ADMIN_PORTAL', SYSDATE);
 
-COMMIT;
--- If any step above throws, the full transaction rolls back automatically.`,
-        note: 'A multi-step ACID transaction. Use the "Force Rollback" checkbox in the Procedures tab to see a live rollback.'
+  COMMIT;
+EXCEPTION
+  WHEN OTHERS THEN
+    ROLLBACK;
+    RAISE;
+END;
+-- If any step above throws, the full block rolls back automatically.`,
+        note: 'Oracle anonymous block uses DECLARE...BEGIN...EXCEPTION...END. SYSDATE replaces NOW(). Bind variable :userId passed at runtime.'
       }
     ]
   }
@@ -195,14 +214,14 @@ export default function SQLAssignmentViewer() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
         <FileCode size={18} style={{ color: 'var(--accent-cyan)' }} />
-        <h2 style={{ fontSize: '16px', fontWeight: 700 }}>SQL Assignment Viewer</h2>
+        <h2 style={{ fontSize: '16px', fontWeight: 700 }}>Oracle SQL Assignment Viewer</h2>
         <span className="badge badge-purple" style={{ marginLeft: 'auto' }}>queries.sql</span>
       </div>
 
       <div className="glass-card" style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
         <BookOpen size={16} style={{ color: 'var(--accent-orange)', flexShrink: 0 }} />
         <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-          This panel documents all SQL queries used in this project — seeding, views, triggers, stored procedures, and transactions.
+          This panel documents all Oracle SQL queries used in this project — seeding, views, triggers, stored procedures, and transactions.
           Click any query to expand it.
         </div>
       </div>
@@ -261,8 +280,7 @@ export default function SQLAssignmentViewer() {
                         <pre className="code-block" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                           {q.sql.split('\n').map((line, li) => {
                             const trimmed = line.trimStart();
-                            let colored = line;
-                            const keywords = ['SELECT', 'FROM', 'WHERE', 'INSERT', 'INTO', 'VALUES', 'UPDATE', 'SET', 'DELETE', 'CREATE', 'VIEW', 'TABLE', 'TRIGGER', 'PROCEDURE', 'BEGIN', 'END', 'COMMIT', 'ROLLBACK', 'START', 'TRANSACTION', 'IF', 'THEN', 'CALL', 'JOIN', 'ON', 'ORDER', 'BY', 'FOR', 'EACH', 'ROW', 'AFTER', 'IN'];
+                            const keywords = ['SELECT', 'FROM', 'WHERE', 'INSERT', 'INTO', 'VALUES', 'UPDATE', 'SET', 'DELETE', 'CREATE', 'OR', 'REPLACE', 'VIEW', 'TABLE', 'TRIGGER', 'PROCEDURE', 'BEGIN', 'END', 'COMMIT', 'ROLLBACK', 'DECLARE', 'IF', 'THEN', 'JOIN', 'ON', 'ORDER', 'BY', 'FOR', 'EACH', 'ROW', 'AFTER', 'IN', 'IS', 'ALL', 'DUAL', 'EXCEPTION', 'WHEN', 'OTHERS', 'RAISE', 'NUMBER', 'SYSDATE', 'SYSTIMESTAMP', 'NULL'];
                             const isComment = trimmed.startsWith('--');
                             if (isComment) {
                               return <span key={li} className="code-comment">{line}{'\n'}</span>;

@@ -88,7 +88,7 @@ export default function Sidebar({ activeTab, onTabChange, dbInstance }: Props) {
         </button>
         <div style={{ marginTop: '10px', lineHeight: 1.6 }}>
           <div style={{ color: 'var(--accent-cyan)', fontWeight: 600 }}>CLIENT-SIDE RDBMS</div>
-          <div>PostgreSQL dialect</div>
+          <div>Oracle SQL dialect</div>
           <div>ACID-compliant simulation</div>
         </div>
       </div>

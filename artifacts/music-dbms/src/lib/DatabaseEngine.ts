@@ -309,13 +309,13 @@ class DatabaseEngine {
       this.playlist_songs.push({ playlist_id: playlistId, song_id: songId, added_at: new Date().toISOString() });
       playlist.song_count += 1;
       playlist.total_duration_seconds += song.duration_seconds;
-      this.logSQL('CALL sp_add_song_safely', performance.now() - start, 'COMMIT', `"${song.title}" added to "${playlist.name}"`);
+      this.logSQL(`BEGIN sp_add_song_safely(${playlistId}, ${songId}); END;`, performance.now() - start, 'COMMIT', `"${song.title}" added to "${playlist.name}"`);
       api(`/playlists/${playlistId}/songs`, { method: 'POST', body: JSON.stringify({ songId }) });
       this.notify();
       return { status: 'SUCCESS', message: 'Track added successfully.' };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      this.logSQL('CALL sp_add_song_safely', performance.now() - start, 'ROLLBACK', `Rejected: ${msg}`);
+      this.logSQL(`BEGIN sp_add_song_safely(${playlistId}, ${songId}); END;`, performance.now() - start, 'ROLLBACK', `Rejected: ${msg}`);
       return { status: 'REJECTED', message: msg };
     }
   }
@@ -347,12 +347,12 @@ class DatabaseEngine {
         const r = this.addSongSafely(destId, sid);
         r.status === 'SUCCESS' ? added++ : skipped++;
       });
-      this.logSQL('CALL sp_merge_playlists', performance.now() - start, 'COMMIT', `Merged. Added ${added}, skipped ${skipped}.`);
+      this.logSQL(`BEGIN sp_merge_playlists(${sourceId}, ${destId}); END;`, performance.now() - start, 'COMMIT', `Merged. Added ${added}, skipped ${skipped}.`);
       this.notify();
       return { status: 'SUCCESS', message: `Playlists merged. ${added} added, ${skipped} skipped.` };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      this.logSQL('CALL sp_merge_playlists', performance.now() - start, 'ROLLBACK', msg);
+      this.logSQL(`BEGIN sp_merge_playlists(${sourceId}, ${destId}); END;`, performance.now() - start, 'ROLLBACK', msg);
       return { status: 'ERROR', message: msg };
     }
   }
