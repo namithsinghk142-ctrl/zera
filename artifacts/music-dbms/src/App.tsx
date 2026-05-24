@@ -4,10 +4,13 @@ import type { Song } from './lib/DatabaseEngine';
 import { getArtistStyle, getAlbumArt, fmtDur, PLAYLIST_STYLES } from './lib/artistStyles';
 import HomePage from './pages/HomePage';
 import SearchPage from './pages/SearchPage';
-import ExplorePage from './pages/ExplorePage';
+import LibraryPage from './pages/LibraryPage';
+import LabPage from './pages/LabPage';
+import SQLPage from './pages/SQLPage';
 import PlaylistViewModal from './components/PlaylistViewModal';
+import SQLAssignmentViewer from './components/SQLAssignmentViewer';
 
-type Page = 'home' | 'search' | 'explore';
+type Page = 'home' | 'search' | 'library' | 'lab' | 'sql';
 
 function IcHome({ on }: { on: boolean }) {
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on?'var(--cyan)':'var(--t3)'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={on?{filter:'drop-shadow(0 0 5px var(--cyan))'}:{}}><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>;
@@ -15,14 +18,22 @@ function IcHome({ on }: { on: boolean }) {
 function IcSearch({ on }: { on: boolean }) {
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on?'var(--cyan)':'var(--t3)'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={on?{filter:'drop-shadow(0 0 5px var(--cyan))'}:{}}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>;
 }
-function IcExplore({ on }: { on: boolean }) {
-  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on?'var(--cyan)':'var(--t3)'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={on?{filter:'drop-shadow(0 0 5px var(--cyan))'}:{}}><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>;
+function IcLibrary({ on }: { on: boolean }) {
+  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on?'var(--cyan)':'var(--t3)'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={on?{filter:'drop-shadow(0 0 5px var(--cyan))'}:{}}><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>;
+}
+function IcLab({ on }: { on: boolean }) {
+  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on?'var(--cyan)':'var(--t3)'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={on?{filter:'drop-shadow(0 0 5px var(--cyan))'}:{}}><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v11l-4 4h14l-4-4V3"/></svg>;
+}
+function IcSQL({ on }: { on: boolean }) {
+  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on?'var(--cyan)':'var(--t3)'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={on?{filter:'drop-shadow(0 0 5px var(--cyan))'}:{}}><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>;
 }
 
 const NAV = [
   { id: 'home'    as Page, lbl: 'Home',    Icon: IcHome },
   { id: 'search'  as Page, lbl: 'Search',  Icon: IcSearch },
-  { id: 'explore' as Page, lbl: 'Explore', Icon: IcExplore },
+  { id: 'library' as Page, lbl: 'Library', Icon: IcLibrary },
+  { id: 'lab'     as Page, lbl: 'Lab',     Icon: IcLab },
+  { id: 'sql'     as Page, lbl: 'SQL',     Icon: IcSQL },
 ];
 
 export interface ExternalTrack {
@@ -310,7 +321,9 @@ export default function App() {
       <main className={`content${hasTrack ? ' with-player' : ''}`}>
         {page === 'home'    && <HomePage    db={db} currentTrack={currentTrack} isPlaying={isPlaying} onPlay={handlePlay} onAddToPlaylist={handleAddToPlaylist} onLike={handleLike} likedIds={likedIds} onOpenPlaylist={id => setViewPlaylistId(id)} />}
         {page === 'search'  && <SearchPage  db={db} currentTrack={currentTrack} isPlaying={isPlaying} onPlay={handlePlay} onPlayExt={handlePlayExt} extTrack={extTrack} onLike={handleLike} likedIds={likedIds} onAddToPlaylist={handleAddToPlaylist} />}
-        {page === 'explore' && <ExplorePage onPlayExt={handlePlayExt} extTrack={extTrack} />}
+        {page === 'library' && <LibraryPage db={db} currentTrack={currentTrack} isPlaying={isPlaying} onPlay={handlePlay} onAddToPlaylist={handleAddToPlaylist} />}
+        {page === 'lab'     && <LabPage     db={db} />}
+        {page === 'sql'     && <SQLPageWithDocs db={db} />}
       </main>
 
       {/* ── MINI PLAYER ── */}
