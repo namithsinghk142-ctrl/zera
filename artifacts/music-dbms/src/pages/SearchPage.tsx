@@ -12,6 +12,7 @@ interface Props {
   extTrack: ExternalTrack | null;
   onLike?: (songId: number) => void;
   likedIds?: Set<number>;
+  onAddToPlaylist?: (songId: number) => void;
 }
 
 function fmtMs(ms: number) {
@@ -19,7 +20,23 @@ function fmtMs(ms: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlayExt, extTrack, onLike, likedIds = new Set() }: Props) {
+function IcHeart({ filled }: { filled: boolean }) {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill={filled ? 'var(--pink)' : 'none'} stroke={filled ? 'var(--pink)' : 'var(--t3)'} strokeWidth="2">
+      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+    </svg>
+  );
+}
+
+function IcPlus() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--t3)" strokeWidth="2.5" strokeLinecap="round">
+      <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+  );
+}
+
+export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlayExt, extTrack, onLike, likedIds = new Set(), onAddToPlaylist }: Props) {
   const [query, setQuery]     = useState('');
   const [results, setResults] = useState<ExternalTrack[]>([]);
   const [loading, setLoading] = useState(false);
@@ -71,7 +88,7 @@ export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlay
         </div>
       )}
 
-      {/* Empty state */}
+      {/* Empty state — show full library */}
       {!query && (
         <div>
           <div className="sec-title mb12">Your Library</div>
@@ -79,7 +96,15 @@ export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlay
             <div className="song-list">
               {localSongs.map((s, i) => {
                 const playing = currentTrack?.song_id === s.song_id && isPlaying;
-                return <SongRow key={s.song_id} song={s} idx={i} playing={playing} onPlay={() => onPlay(s)} />;
+                return (
+                  <SongRow
+                    key={s.song_id} song={s} idx={i} playing={playing}
+                    onPlay={() => onPlay(s)}
+                    liked={likedIds.has(s.song_id)}
+                    onLike={() => onLike?.(s.song_id)}
+                    onAdd={() => onAddToPlaylist?.(s.song_id)}
+                  />
+                );
               })}
             </div>
           </div>
@@ -93,7 +118,7 @@ export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlay
           : results.length === 0
             ? <div className="empty-state"><div className="ei">🔭</div><div className="em">No results for "{query}"</div></div>
             : <>
-                {results.slice(0, 4).length > 0 && (
+                {results.slice(0, 6).length > 0 && (
                   <div className="mb20">
                     <div className="sec-title mb12">Top Results</div>
                     <div className="recs-row">
@@ -116,15 +141,27 @@ export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlay
                     {results.map((t, i) => {
                       const playing = extTrack?.id === t.id && isPlaying;
                       return (
-                        <div key={t.id} className={`sr${playing ? ' playing' : ''}${!t.preview_url ? ' sr-dim' : ''}`} onClick={() => t.preview_url && onPlayExt(t)}>
-                          <div className="sr-num">{playing ? <svg width="12" height="12" viewBox="0 0 24 24" fill="var(--cyan)"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> : i + 1}</div>
-                          <img src={t.artwork} alt="" style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} loading="lazy" />
-                          <div className="sr-info">
+                        <div key={t.id} className={`sr${playing ? ' playing' : ''}${!t.preview_url ? ' sr-dim' : ''}`}>
+                          <div className="sr-num" onClick={() => t.preview_url && onPlayExt(t)}>
+                            {playing
+                              ? <svg width="12" height="12" viewBox="0 0 24 24" fill="var(--cyan)"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                              : i + 1}
+                          </div>
+                          <img src={t.artwork} alt="" onClick={() => t.preview_url && onPlayExt(t)} style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'cover', flexShrink: 0, cursor: t.preview_url ? 'pointer' : 'default' }} loading="lazy" />
+                          <div className="sr-info" onClick={() => t.preview_url && onPlayExt(t)} style={{ cursor: t.preview_url ? 'pointer' : 'default' }}>
                             <div className="sr-title">{t.title}</div>
                             <div className="sr-artist">{t.artist} · {t.album}</div>
                           </div>
                           <div className="sr-genre">{t.genre}</div>
                           <div className="sr-dur">{t.preview_url ? '▶ 30s' : fmtMs(t.duration_ms)}</div>
+                          <div className="sr-actions">
+                            <button className="sr-action-btn liked-btn" title="Like" style={{ color: 'var(--t3)' }}>
+                              <IcHeart filled={false} />
+                            </button>
+                            <button className="sr-action-btn add-btn" title="Add to playlist" onClick={e => { e.stopPropagation(); }}>
+                              <IcPlus />
+                            </button>
+                          </div>
                         </div>
                       );
                     })}
@@ -141,7 +178,15 @@ export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlay
               <div className="song-list">
                 {libFiltered.map((s, i) => {
                   const playing = currentTrack?.song_id === s.song_id && isPlaying;
-                  return <SongRow key={s.song_id} song={s} idx={i} playing={playing} onPlay={() => onPlay(s)} />;
+                  return (
+                    <SongRow
+                      key={s.song_id} song={s} idx={i} playing={playing}
+                      onPlay={() => onPlay(s)}
+                      liked={likedIds.has(s.song_id)}
+                      onLike={() => onLike?.(s.song_id)}
+                      onAdd={() => onAddToPlaylist?.(s.song_id)}
+                    />
+                  );
                 })}
               </div>
             </div>
@@ -150,21 +195,40 @@ export default function SearchPage({ db, currentTrack, isPlaying, onPlay, onPlay
   );
 }
 
-function SongRow({ song: s, idx: i, playing, onPlay }: { song: Song; idx: number; playing: boolean; onPlay: () => void }) {
+function SongRow({ song: s, idx: i, playing, onPlay, liked, onLike, onAdd }: {
+  song: Song; idx: number; playing: boolean; onPlay: () => void;
+  liked: boolean; onLike: () => void; onAdd: () => void;
+}) {
   const art = getAlbumArt(s.album_id);
   const st  = getArtistStyle(s.album_id);
   return (
-    <div className={`sr${playing ? ' playing' : ''}`} onClick={onPlay}>
-      <div className="sr-num">{playing ? <svg width="12" height="12" viewBox="0 0 24 24" fill="var(--cyan)"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> : i + 1}</div>
-      <div style={{ width: 40, height: 40, borderRadius: 8, overflow: 'hidden', background: st.grad, flexShrink: 0 }}>
+    <div className={`sr${playing ? ' playing' : ''}`}>
+      <div className="sr-num" onClick={onPlay} style={{ cursor: 'pointer' }}>
+        {playing
+          ? <svg width="12" height="12" viewBox="0 0 24 24" fill="var(--cyan)"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+          : i + 1}
+      </div>
+      <div onClick={onPlay} style={{ width: 40, height: 40, borderRadius: 8, overflow: 'hidden', background: st.grad, flexShrink: 0, cursor: 'pointer' }}>
         {art && <img src={art} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} loading="lazy" />}
       </div>
-      <div className="sr-info">
+      <div className="sr-info" onClick={onPlay} style={{ cursor: 'pointer' }}>
         <div className="sr-title">{s.song_title}</div>
         <div className="sr-artist">{s.artist_name}</div>
       </div>
       <div className="sr-genre">{s.genre}</div>
       <div className="sr-dur">{fmtDur(s.duration_seconds)}</div>
+      <div className="sr-actions">
+        <button
+          className={`sr-action-btn liked-btn${liked ? ' liked' : ''}`}
+          title="Like"
+          onClick={e => { e.stopPropagation(); onLike(); }}
+        >
+          <IcHeart filled={liked} />
+        </button>
+        <button className="sr-action-btn add-btn" title="Add to playlist" onClick={e => { e.stopPropagation(); onAdd(); }}>
+          <IcPlus />
+        </button>
+      </div>
     </div>
   );
 }

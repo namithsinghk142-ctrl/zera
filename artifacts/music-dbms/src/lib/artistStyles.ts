@@ -12,17 +12,17 @@ const ALBUM_ART: Record<number, string> = {
 };
 
 export const ARTIST_STYLES: Record<number, ArtistStyle> = {
-  1: { grad: 'linear-gradient(135deg,#00CFFF,#FFE000)', glow: 'rgba(0,207,255,.38)' },
-  2: { grad: 'linear-gradient(135deg,#ff0055,#FFE000)', glow: 'rgba(255,0,85,.38)' },
+  1: { grad: 'linear-gradient(135deg,#00D4FF,#8B2BE2)', glow: 'rgba(0,212,255,.38)' },
+  2: { grad: 'linear-gradient(135deg,#ff0055,#8B2BE2)', glow: 'rgba(255,0,85,.38)' },
   3: { grad: 'linear-gradient(135deg,#00a8ff,#00ff66)', glow: 'rgba(0,168,255,.38)' },
   4: { grad: 'linear-gradient(135deg,#ff6b9d,#ffb800)', glow: 'rgba(255,107,157,.38)' },
-  5: { grad: 'linear-gradient(135deg,#1a1a1a,#00CFFF)', glow: 'rgba(255,224,0,.38)' },
+  5: { grad: 'linear-gradient(135deg,#1a1a1a,#00D4FF)', glow: 'rgba(139,43,226,.38)' },
 };
 
 export const PLAYLIST_STYLES = [
-  { grad: 'linear-gradient(135deg,#FFE000,#00CFFF)' },
+  { grad: 'linear-gradient(135deg,#8B2BE2,#00D4FF)' },
   { grad: 'linear-gradient(135deg,#ff6b9d,#ffb800)' },
-  { grad: 'linear-gradient(135deg,#00CFFF,#00ff66)' },
+  { grad: 'linear-gradient(135deg,#00D4FF,#00ff66)' },
   { grad: 'linear-gradient(135deg,#ff0055,#ffb800)' },
 ];
 

@@ -52,6 +52,8 @@ export default function App() {
   const [newPlModal, setNewPlModal] = useState(false);
   const [newPlName, setNewPlName]  = useState('');
   const [likedIds, setLikedIds]   = useState<Set<number>>(new Set());
+  const [shuffle, setShuffle]     = useState(false);
+  const [repeat, setRepeat]       = useState(false);
   const [, forceUpdate]           = useState(0);
 
   const [profile, setProfile] = useState<UserProfile>({ name: 'zera_user', mobile: '', avatarUrl: '' });
@@ -66,13 +68,25 @@ export default function App() {
     audio.preload = 'none';
     audioRef.current = audio;
     audio.addEventListener('ended', () => {
-      setCurrentTrack(prev => {
-        if (!prev) return prev;
-        const tracks = db.getSongs();
-        const idx  = tracks.findIndex(t => t.song_id === prev.song_id);
-        const next = tracks[(idx + 1) % tracks.length];
-        if (next) { audio.src = next.audio_url; audio.play().catch(() => {}); db.playSong(next.song_id); }
-        return next ?? prev;
+      setRepeat(rep => {
+        if (rep) { audio.currentTime = 0; audio.play().catch(() => {}); return rep; }
+        setShuffle(shuf => {
+          setCurrentTrack(prev => {
+            if (!prev) return prev;
+            const tracks = db.getSongs();
+            let next: typeof tracks[0];
+            if (shuf) {
+              next = tracks[Math.floor(Math.random() * tracks.length)];
+            } else {
+              const idx = tracks.findIndex(t => t.song_id === prev.song_id);
+              next = tracks[(idx + 1) % tracks.length];
+            }
+            if (next) { audio.src = next.audio_url; audio.play().catch(() => {}); db.playSong(next.song_id); }
+            return next ?? prev;
+          });
+          return shuf;
+        });
+        return rep;
       });
     });
     return () => { audio.pause(); audio.src = ''; };
@@ -121,9 +135,14 @@ export default function App() {
   const handleSkip = useCallback((dir: 1 | -1) => {
     if (!currentTrack) return;
     const tracks = db.getSongs();
-    const idx = tracks.findIndex(t => t.song_id === currentTrack.song_id);
-    handlePlay(tracks[(idx + dir + tracks.length) % tracks.length]);
-  }, [currentTrack, handlePlay]);
+    if (shuffle) {
+      const next = tracks[Math.floor(Math.random() * tracks.length)];
+      handlePlay(next);
+    } else {
+      const idx = tracks.findIndex(t => t.song_id === currentTrack.song_id);
+      handlePlay(tracks[(idx + dir + tracks.length) % tracks.length]);
+    }
+  }, [currentTrack, handlePlay, shuffle]);
 
   const handleAddToPlaylist = useCallback((songId: number) => {
     const playlists = db.getPlaylists();
@@ -218,7 +237,7 @@ export default function App() {
         <div className="sb-section">
           <div className="sb-label">Your Library</div>
           <button className="sb-item sb-liked" onClick={() => setSidebarOpen(false)}>
-            <div style={{ width: 34, height: 34, borderRadius: 8, background: 'linear-gradient(135deg,#FFE000,#ff0055)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <div style={{ width: 34, height: 34, borderRadius: 8, background: 'linear-gradient(135deg,#8B2BE2,#ff0055)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="white" stroke="none"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
             </div>
             <div style={{ flex: 1, textAlign: 'left', minWidth: 0 }}>
@@ -262,6 +281,7 @@ export default function App() {
             <img src="/logo.png" alt="logo" className="logo-img" />
             <span className="logo-text">ZERA</span>
           </div>
+
           {/* Recently played pills — fill blank space */}
           <div className="topbar-pills">
             {recentlyPlayed.slice(0, 3).map(s => (
@@ -287,7 +307,7 @@ export default function App() {
       {/* ── PAGES ── */}
       <main className={`content${hasTrack ? ' with-player' : ''}`}>
         {page === 'home'    && <HomePage    db={db} currentTrack={currentTrack} isPlaying={isPlaying} onPlay={handlePlay} onAddToPlaylist={handleAddToPlaylist} onLike={handleLike} likedIds={likedIds} />}
-        {page === 'search'  && <SearchPage  db={db} currentTrack={currentTrack} isPlaying={isPlaying} onPlay={handlePlay} onPlayExt={handlePlayExt} extTrack={extTrack} onLike={handleLike} likedIds={likedIds} />}
+        {page === 'search'  && <SearchPage  db={db} currentTrack={currentTrack} isPlaying={isPlaying} onPlay={handlePlay} onPlayExt={handlePlayExt} extTrack={extTrack} onLike={handleLike} likedIds={likedIds} onAddToPlaylist={handleAddToPlaylist} />}
         {page === 'explore' && <ExplorePage onPlayExt={handlePlayExt} extTrack={extTrack} />}
       </main>
 
@@ -321,16 +341,22 @@ export default function App() {
           </div>
 
           <div className="mp-controls">
+            <button className={`mp-mode${shuffle ? ' on' : ''}`} onClick={() => setShuffle(s => !s)} title="Shuffle">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
+            </button>
             <button className="mp-skip" onClick={() => handleSkip(-1)}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" strokeWidth="2.5"/></svg>
             </button>
             <button className="mp-btn" onClick={handleToggle}>
               {isPlaying
-                ? <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-                : <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>}
+                ? <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                : <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>}
             </button>
             <button className="mp-skip" onClick={() => handleSkip(1)}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" strokeWidth="2.5"/></svg>
+            </button>
+            <button className={`mp-mode${repeat ? ' on' : ''}`} onClick={() => setRepeat(r => !r)} title="Repeat">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
             </button>
           </div>
 
