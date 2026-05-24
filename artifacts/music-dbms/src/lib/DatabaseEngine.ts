@@ -36,18 +36,8 @@ const INITIAL_SONGS = [
   { id: 13, title: 'Roadgame',               album_id: 5, duration_seconds: 224, play_count:  69000, daily_plays: 19000, genre: 'Synthwave',   audio_url: proxy('https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/95/6c/94/956c944e-a6dc-b6aa-96b9-a6c3d21ca33b/mzaf_819520070831607322.plus.aac.p.m4a') },
 ];
 
-const INITIAL_PLAYLISTS = [
-  { id: 1, name: 'Retro Neon Vibes', description: 'Late night drives through a glassmorphic city.', user_id: 1, song_count: 2, total_duration_seconds: 458, created_at: '2026-05-23 12:15:00' },
-  { id: 2, name: 'Study Beats',      description: 'Maximum concentration ambient soundscapes.',   user_id: 1, song_count: 3, total_duration_seconds: 460, created_at: '2026-05-23 12:20:00' }
-];
-
-const INITIAL_PLAYLIST_SONGS = [
-  { playlist_id: 1, song_id: 4,  added_at: '2026-05-23 12:16:00' },
-  { playlist_id: 1, song_id: 12, added_at: '2026-05-23 12:17:00' },
-  { playlist_id: 2, song_id: 7,  added_at: '2026-05-23 12:21:00' },
-  { playlist_id: 2, song_id: 10, added_at: '2026-05-23 12:22:00' },
-  { playlist_id: 2, song_id: 11, added_at: '2026-05-23 12:23:00' }
-];
+const INITIAL_PLAYLISTS: Array<{ id: number; name: string; description: string; user_id: number; song_count: number; total_duration_seconds: number; created_at: string }> = [];
+const INITIAL_PLAYLIST_SONGS: Array<{ playlist_id: number; song_id: number; added_at: string }> = [];
 
 export interface SqlLog {
   timestamp: string;
@@ -82,14 +72,11 @@ export interface Playlist {
   created_at: string;
 }
 
-const STORAGE_KEY = 'sonicbase_db_v1';
-
-interface PersistedState {
-  songs: typeof INITIAL_SONGS;
-  playlists: typeof INITIAL_PLAYLISTS;
-  playlist_songs: typeof INITIAL_PLAYLIST_SONGS;
-  recentlyPlayedIds: number[];
-  likedSongIds: number[];
+function api(path: string, opts?: RequestInit) {
+  return fetch(`/api${path}`, {
+    headers: { 'content-type': 'application/json' },
+    ...opts,
+  }).catch(() => null);
 }
 
 class DatabaseEngine {
@@ -106,43 +93,66 @@ class DatabaseEngine {
   likedSongIds: Set<number>;
 
   constructor() {
-    this.users = JSON.parse(JSON.stringify(INITIAL_USERS));
-    this.artists = JSON.parse(JSON.stringify(INITIAL_ARTISTS));
-    this.albums = JSON.parse(JSON.stringify(INITIAL_ALBUMS));
-    this.songs = JSON.parse(JSON.stringify(INITIAL_SONGS));
-    this.playlists = JSON.parse(JSON.stringify(INITIAL_PLAYLISTS));
+    this.users          = JSON.parse(JSON.stringify(INITIAL_USERS));
+    this.artists        = JSON.parse(JSON.stringify(INITIAL_ARTISTS));
+    this.albums         = JSON.parse(JSON.stringify(INITIAL_ALBUMS));
+    this.songs          = JSON.parse(JSON.stringify(INITIAL_SONGS));
+    this.playlists      = JSON.parse(JSON.stringify(INITIAL_PLAYLISTS));
     this.playlist_songs = JSON.parse(JSON.stringify(INITIAL_PLAYLIST_SONGS));
-    this.sqlLogs = [];
-    this.listeners = [];
+    this.sqlLogs        = [];
+    this.listeners      = [];
     this.recentlyPlayedIds = [];
-    this.likedSongIds = new Set();
-    this._load();
+    this.likedSongIds   = new Set();
+    this._loadFromApi();
   }
 
-  private _save() {
+  private async _loadFromApi() {
     try {
-      const state: PersistedState = {
-        songs: this.songs,
-        playlists: this.playlists,
-        playlist_songs: this.playlist_songs,
-        recentlyPlayedIds: this.recentlyPlayedIds,
-        likedSongIds: Array.from(this.likedSongIds),
+      const res = await api('/state');
+      if (!res || !res.ok) return;
+      const data = await res.json() as {
+        playlists: Array<{ id: number; name: string; description: string; user_id: number; created_at: string }>;
+        playlistSongs: Array<{ playlist_id: number; song_id: number; added_at: string }>;
+        likedSongIds: number[];
+        recentlyPlayedIds: number[];
+        songStats: Array<{ song_id: number; play_count: number; daily_plays: number }>;
       };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-    }
-  }
 
-  private _load() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const state: PersistedState = JSON.parse(raw);
-      if (state.songs)            this.songs            = state.songs;
-      if (state.playlists)        this.playlists        = state.playlists;
-      if (state.playlist_songs)   this.playlist_songs   = state.playlist_songs;
-      if (state.recentlyPlayedIds) this.recentlyPlayedIds = state.recentlyPlayedIds;
-      if (state.likedSongIds)     this.likedSongIds     = new Set(state.likedSongIds);
+      this.playlists = data.playlists.map(p => {
+        const pSongs = data.playlistSongs.filter(ps => ps.playlist_id === p.id);
+        const totalDur = pSongs.reduce((sum, ps) => {
+          const song = this.songs.find(s => s.id === ps.song_id);
+          return sum + (song?.duration_seconds ?? 0);
+        }, 0);
+        return {
+          id: p.id,
+          name: p.name,
+          description: p.description,
+          user_id: p.user_id,
+          song_count: pSongs.length,
+          total_duration_seconds: totalDur,
+          created_at: p.created_at,
+        };
+      });
+
+      this.playlist_songs = data.playlistSongs.map(ps => ({
+        playlist_id: ps.playlist_id,
+        song_id: ps.song_id,
+        added_at: typeof ps.added_at === 'string' ? ps.added_at : new Date(ps.added_at).toISOString(),
+      }));
+
+      this.likedSongIds = new Set(data.likedSongIds);
+      this.recentlyPlayedIds = data.recentlyPlayedIds;
+
+      for (const stat of data.songStats) {
+        const song = this.songs.find(s => s.id === stat.song_id);
+        if (song) {
+          song.play_count = stat.play_count;
+          song.daily_plays = stat.daily_plays;
+        }
+      }
+
+      this.notify();
     } catch {
     }
   }
@@ -157,7 +167,6 @@ class DatabaseEngine {
     this.sqlLogs        = [];
     this.recentlyPlayedIds = [];
     this.likedSongIds   = new Set();
-    localStorage.removeItem(STORAGE_KEY);
     this.notify();
   }
 
@@ -166,10 +175,7 @@ class DatabaseEngine {
     return () => { this.listeners = this.listeners.filter(cb => cb !== callback); };
   }
 
-  notify() {
-    this._save();
-    this.listeners?.forEach(cb => cb());
-  }
+  notify() { this.listeners?.forEach(cb => cb()); }
 
   logSQL(statement: string, duration_ms: number, status: string, details = '') {
     const log: SqlLog = {
@@ -246,6 +252,7 @@ class DatabaseEngine {
   toggleLike(songId: number) {
     if (this.likedSongIds.has(songId)) { this.likedSongIds.delete(songId); }
     else                                { this.likedSongIds.add(songId); }
+    api(`/songs/${songId}/like`, { method: 'POST' });
     this.notify();
   }
 
@@ -262,6 +269,7 @@ class DatabaseEngine {
     this.recentlyPlayedIds = [songId, ...this.recentlyPlayedIds.filter(id => id !== songId)].slice(0, 20);
     const sql = `UPDATE songs SET play_count = play_count + 1, daily_plays = daily_plays + 1 WHERE id = ${songId};`;
     this.logSQL(sql, performance.now() - start, 'COMMIT', `Incremented play count for "${song.title}"`);
+    api(`/songs/${songId}/play`, { method: 'POST' });
     this.notify();
     return { status: 'SUCCESS' };
   }
@@ -283,6 +291,7 @@ class DatabaseEngine {
     const id = Math.max(0, ...this.playlists.map(p => p.id)) + 1;
     this.playlists.push({ id, name, description: '', user_id: 1, song_count: 0, total_duration_seconds: 0, created_at: new Date().toISOString() });
     this.logSQL(`INSERT INTO playlists (name) VALUES ('${name}');`, 1, 'COMMIT', `Playlist "${name}" created.`);
+    api('/playlists', { method: 'POST', body: JSON.stringify({ name }) });
     this.notify();
     return id;
   }
@@ -301,6 +310,7 @@ class DatabaseEngine {
       playlist.song_count += 1;
       playlist.total_duration_seconds += song.duration_seconds;
       this.logSQL('CALL sp_add_song_safely', performance.now() - start, 'COMMIT', `"${song.title}" added to "${playlist.name}"`);
+      api(`/playlists/${playlistId}/songs`, { method: 'POST', body: JSON.stringify({ songId }) });
       this.notify();
       return { status: 'SUCCESS', message: 'Track added successfully.' };
     } catch (err) {
@@ -320,6 +330,7 @@ class DatabaseEngine {
       const song = this.songs.find(s => s.id === songId);
       if (song) playlist.total_duration_seconds = Math.max(0, playlist.total_duration_seconds - song.duration_seconds);
       this.logSQL(`DELETE FROM playlist_songs WHERE playlist_id=${playlistId} AND song_id=${songId};`, performance.now() - start, 'COMMIT', `Removed song from playlist.`);
+      api(`/playlists/${playlistId}/songs/${songId}`, { method: 'DELETE' });
       this.notify();
     }
   }
