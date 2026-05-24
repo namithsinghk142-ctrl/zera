@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { db } from './lib/DatabaseEngine';
-import type { Song } from './lib/DatabaseEngine';
+import type { Song, DatabaseEngine } from './lib/DatabaseEngine';
 import { getArtistStyle, getAlbumArt, fmtDur, PLAYLIST_STYLES } from './lib/artistStyles';
 import HomePage from './pages/HomePage';
 import SearchPage from './pages/SearchPage';
@@ -51,6 +51,29 @@ interface UserProfile {
   name: string;
   mobile: string;
   avatarUrl: string;
+}
+
+function SQLPageWithDocs({ db }: { db: DatabaseEngine }) {
+  const [tab, setTab] = useState<'terminal' | 'reference'>('reference');
+  return (
+    <div className="page" style={{ paddingTop: 0 }}>
+      <div style={{ display: 'flex', gap: 0, marginBottom: 16, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+        {(['reference', 'terminal'] as const).map(t => (
+          <button key={t} onClick={() => setTab(t)} style={{
+            padding: '10px 20px', fontSize: 13, fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer',
+            color: tab === t ? 'var(--cyan)' : 'var(--t2)',
+            borderBottom: tab === t ? '2px solid var(--cyan)' : '2px solid transparent',
+            textTransform: 'capitalize', letterSpacing: '0.02em'
+          }}>{t === 'reference' ? '📚 SQL Reference' : '💻 Query Terminal'}</button>
+        ))}
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', paddingRight: 4 }}>
+          <span style={{ fontSize: 10, color: 'var(--t3)', background: 'rgba(168,85,247,0.15)', padding: '2px 8px', borderRadius: 20, border: '1px solid rgba(168,85,247,0.25)' }}>ORACLE 21c</span>
+        </div>
+      </div>
+      {tab === 'reference' && <SQLAssignmentViewer />}
+      {tab === 'terminal'  && <SQLPage db={db} />}
+    </div>
+  );
 }
 
 export default function App() {
