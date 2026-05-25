@@ -1,4 +1,4 @@
-import { pgTable, serial, text, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, timestamp, jsonb, real } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -32,6 +32,15 @@ export const songStats = pgTable("song_stats", {
   songId: integer("song_id").primaryKey(),
   playCount: integer("play_count").notNull().default(0),
   dailyPlays: integer("daily_plays").notNull().default(0),
+});
+
+export const userData = pgTable("user_data", {
+  sessionKey: text("session_key").primaryKey(),
+  profile: jsonb("profile").default({}).notNull(),
+  likedExtTracks: jsonb("liked_ext_tracks").default([]).notNull(),
+  extPlaylists: jsonb("ext_playlists").default({}).notNull(),
+  volume: real("volume").default(1).notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
 export const insertPlaylistSchema = createInsertSchema(playlists).omit({ id: true, createdAt: true });

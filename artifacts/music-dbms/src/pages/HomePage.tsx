@@ -229,29 +229,49 @@ export default function HomePage({ db, currentTrack, extTrack, isPlaying, onPlay
         </div>
       )}
 
-      {/* ── Recommended For You ── */}
-      <div className="mb20">
-        <div className="sec-title mb12">{mergedRecent.length === 0 ? 'Recommended For You' : 'You Might Also Like'}</div>
-        <div className="recs-row">
-          {tracks.slice(0, 8).map(s => {
-            const st = getArtistStyle(s.album_id);
-            return (
-              <div key={s.song_id} className="rec-card" onClick={() => onPlay(s)}>
-                <div className="rec-art" style={{ boxShadow: `0 4px 20px ${st.glow}` }}>
-                  <AlbumArt albumId={s.album_id} size={146} radius={16} />
-                  <div className="rec-overlay">
-                    <button className="rec-overlay-btn">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                    </button>
+      {/* ── You Might Also Like / Recommended ── */}
+      {(() => {
+        const recentArtists = new Set([
+          ...recentExtPlayed.map(t => t.artist.toLowerCase()),
+          ...recentlyPlayed.map(s => s.artist_name.toLowerCase()),
+        ]);
+        let recs: typeof tracks;
+        if (recentArtists.size > 0) {
+          const byArtist = tracks.filter(s => recentArtists.has(s.artist_name.toLowerCase()));
+          const others   = tracks.filter(s => !recentArtists.has(s.artist_name.toLowerCase()));
+          recs = [...byArtist, ...others].slice(0, 8);
+        } else {
+          recs = tracks.slice(0, 8);
+        }
+        const title = recentArtists.size > 0 ? 'You Might Also Like' : 'Recommended For You';
+        return (
+          <div className="mb20">
+            <div className="sec-title mb12">{title}</div>
+            <div className="recs-row">
+              {recs.map(s => {
+                const st = getArtistStyle(s.album_id);
+                const isArtistMatch = recentArtists.has(s.artist_name.toLowerCase());
+                return (
+                  <div key={s.song_id} className="rec-card" onClick={() => onPlay(s)}>
+                    <div className="rec-art" style={{ boxShadow: `0 4px 20px ${st.glow}` }}>
+                      <AlbumArt albumId={s.album_id} size={146} radius={16} />
+                      <div className="rec-overlay">
+                        <button className="rec-overlay-btn">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div className="rec-title">{s.song_title}</div>
+                    <div className="rec-meta" style={{ color: isArtistMatch ? 'var(--cyan)' : undefined }}>
+                      {s.artist_name} · {fmtPlays(s.play_count)}
+                    </div>
                   </div>
-                </div>
-                <div className="rec-title">{s.song_title}</div>
-                <div className="rec-meta">{s.artist_name} · {fmtPlays(s.play_count)}</div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ── Trending Today — Spotify Global Top 25 (2026) ── */}
       <div>

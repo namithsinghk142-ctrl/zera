@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { db } from './lib/DatabaseEngine';
 import type { Song } from './lib/DatabaseEngine';
 import { getArtistStyle, getAlbumArt, fmtDur, PLAYLIST_STYLES } from './lib/artistStyles';
@@ -58,14 +58,14 @@ export default function App() {
   const [volume, setVolume]       = useState(() => { try { return parseFloat(localStorage.getItem('zera_volume') ?? '1'); } catch { return 1; } });
   const [, forceUpdate]           = useState(0);
   const [addPlModal, setAddPlModal] = useState<number | null>(null);
-  const [likedExtIds, setLikedExtIds] = useState<Set<number>>(() => {
-    try { return new Set<number>(JSON.parse(localStorage.getItem('zera_liked_ext') ?? '[]')); }
-    catch { return new Set(); }
-  });
   const [likedExtTracks, setLikedExtTracks] = useState<ExternalTrack[]>(() => {
-    try { return JSON.parse(localStorage.getItem('zera_liked_ext_tracks') ?? '[]') as ExternalTrack[]; }
-    catch { return []; }
+    try {
+      const newData = localStorage.getItem('zera_liked_ext_tracks');
+      if (newData) return JSON.parse(newData) as ExternalTrack[];
+    } catch { /* ignore */ }
+    return [];
   });
+  const likedExtIds = useMemo(() => new Set(likedExtTracks.map(t => t.id)), [likedExtTracks]);
   const extTracksMapRef = useRef<Map<number, ExternalTrack>>((() => {
     try {
       const tracks: ExternalTrack[] = JSON.parse(localStorage.getItem('zera_ext_tracks') ?? '[]');
@@ -86,6 +86,16 @@ export default function App() {
   const [trackInfoOpen, setTrackInfoOpen] = useState(false);
   const [likedMusicOpen, setLikedMusicOpen] = useState(false);
   const [addExtPlTrack, setAddExtPlTrack] = useState<ExternalTrack | null>(null);
+  const [premiumOpen, setPremiumOpen] = useState(false);
+
+  const sessionKey = useMemo(() => {
+    let key = localStorage.getItem('zera_session_key');
+    if (!key) {
+      key = Date.now().toString(36) + Math.random().toString(36).slice(2);
+      localStorage.setItem('zera_session_key', key);
+    }
+    return key;
+  }, []);
 
   const [profile, setProfile] = useState<UserProfile>(() => {
     try { return JSON.parse(localStorage.getItem('zera_profile') ?? '') as UserProfile; }
@@ -103,6 +113,49 @@ export default function App() {
     const timer = setTimeout(() => setSplashDone(true), 1600);
     return () => clearTimeout(timer);
   }, []);
+
+  // Load user data from database on mount
+  useEffect(() => {
+    fetch('/api/user/' + sessionKey)
+      .then(r => r.json())
+      .then((data: { exists: boolean; profile?: UserProfile; likedExtTracks?: ExternalTrack[]; extPlaylists?: Record<string, ExternalTrack[]>; volume?: number }) => {
+        if (!data.exists) return;
+        if (data.profile && data.profile.name) {
+          setProfile(data.profile);
+          localStorage.setItem('zera_profile', JSON.stringify(data.profile));
+        }
+        if (data.likedExtTracks && Array.isArray(data.likedExtTracks)) {
+          setLikedExtTracks(data.likedExtTracks as ExternalTrack[]);
+          localStorage.setItem('zera_liked_ext_tracks', JSON.stringify(data.likedExtTracks));
+        }
+        if (data.extPlaylists) {
+          const map = new Map(Object.entries(data.extPlaylists).map(([k, v]) => [Number(k), v as ExternalTrack[]]));
+          extPlaylistMapRef.current = map;
+          localStorage.setItem('zera_ext_playlists', JSON.stringify(data.extPlaylists));
+        }
+        if (data.volume !== undefined) {
+          setVolume(data.volume);
+          localStorage.setItem('zera_volume', String(data.volume));
+          if (audioRef.current) audioRef.current.volume = data.volume;
+        }
+      })
+      .catch(() => {});
+  }, [sessionKey]);
+
+  // Auto-save liked tracks to DB whenever they change
+  useEffect(() => {
+    if (likedExtTracks.length === 0) return;
+    const key = localStorage.getItem('zera_session_key') ?? '';
+    if (!key) return;
+    const timer = setTimeout(() => {
+      fetch('/api/user/' + key, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ likedExtTracks }),
+      }).catch(() => {});
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [likedExtTracks]);
 
   useEffect(() => {
     const audio = new Audio();
@@ -205,15 +258,6 @@ export default function App() {
   }, []);
 
   const handleLikeExt = useCallback((t: ExternalTrack) => {
-    extTracksMapRef.current.set(t.id, t);
-    localStorage.setItem('zera_ext_tracks', JSON.stringify([...extTracksMapRef.current.values()]));
-    setLikedExtIds(prev => {
-      const next = new Set(prev);
-      if (next.has(t.id)) next.delete(t.id);
-      else next.add(t.id);
-      localStorage.setItem('zera_liked_ext', JSON.stringify([...next]));
-      return next;
-    });
     setLikedExtTracks(prev => {
       const alreadyLiked = prev.some(x => x.id === t.id);
       const next = alreadyLiked ? prev.filter(x => x.id !== t.id) : [...prev, t];
@@ -225,12 +269,13 @@ export default function App() {
   const handleAddExtToPlaylist = useCallback((t: ExternalTrack, playlistId: number) => {
     extTracksMapRef.current.set(t.id, t);
     const cur = extPlaylistMapRef.current.get(playlistId) ?? [];
-    if (cur.some(x => x.id === t.id)) return;
+    if (cur.some(x => x.id === t.id)) { forceUpdate(n => n + 1); return; }
     extPlaylistMapRef.current.set(playlistId, [...cur, t]);
     const obj: Record<string, ExternalTrack[]> = {};
     extPlaylistMapRef.current.forEach((v, k) => { obj[String(k)] = v; });
     localStorage.setItem('zera_ext_playlists', JSON.stringify(obj));
     localStorage.setItem('zera_ext_tracks', JSON.stringify([...extTracksMapRef.current.values()]));
+    forceUpdate(n => n + 1);
   }, []);
 
   const createPlaylist = () => {
@@ -244,10 +289,26 @@ export default function App() {
     setEditProfile({ ...profile });
     setProfileOpen(true);
   };
+  const saveToDb = useCallback((overrides?: { profile?: UserProfile; likedExtTracks?: ExternalTrack[]; volume?: number }) => {
+    const plObj: Record<string, ExternalTrack[]> = {};
+    extPlaylistMapRef.current.forEach((v, k) => { plObj[String(k)] = v; });
+    fetch('/api/user/' + sessionKey, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        profile: overrides?.profile ?? profile,
+        likedExtTracks: overrides?.likedExtTracks ?? likedExtTracks,
+        extPlaylists: plObj,
+        volume: overrides?.volume ?? volume,
+      }),
+    }).catch(() => {});
+  }, [sessionKey, profile, likedExtTracks, volume]);
+
   const saveProfile = () => {
     const p = { ...editProfile };
     setProfile(p);
     localStorage.setItem('zera_profile', JSON.stringify(p));
+    saveToDb({ profile: p });
     setProfileOpen(false);
   };
   const handleAvatarFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -348,7 +409,7 @@ export default function App() {
           <div className="sb-plan-card">
             <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>Zera Free</div>
             <div style={{ fontSize: 11, color: 'var(--t2)', marginBottom: 12 }}>30-sec previews · Limited skips</div>
-            <button className="exec-btn" style={{ width: '100%', fontSize: 12 }}>Upgrade to Premium</button>
+            <button className="exec-btn" style={{ width: '100%', fontSize: 12 }} onClick={() => { setSidebarOpen(false); setPremiumOpen(true); }}>Upgrade to Premium</button>
           </div>
         </div>
       </aside>
@@ -758,6 +819,48 @@ export default function App() {
           </div>
         );
       })()}
+
+      {/* ── PREMIUM PLANS MODAL ── */}
+      {premiumOpen && (
+        <div className="popup-overlay" onClick={e => { if (e.target === e.currentTarget) setPremiumOpen(false); }}>
+          <div className="popup-box" style={{ maxWidth: 380, padding: 0, overflow: 'hidden' }}>
+            <div style={{ background: 'linear-gradient(135deg,#1DB954 0%,#00d4ff 60%,#a855f7 100%)', padding: '28px 24px 20px', textAlign: 'center' }}>
+              <div style={{ fontSize: 28 }}>🎵</div>
+              <div style={{ fontWeight: 900, fontSize: 22, color: 'white', marginTop: 8 }}>Go Premium</div>
+              <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 4 }}>Unlimited music, no previews, full tracks</div>
+            </div>
+            <div style={{ padding: '20px 20px 8px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {[
+                { label: 'Monthly', price: '₹67', sub: 'per month', badge: null, highlight: false },
+                { label: '6 Months', price: '₹200', sub: '₹33/month · Save 50%', badge: 'POPULAR', highlight: true },
+                { label: 'Yearly', price: '₹600', sub: '₹50/month · Best Value', badge: 'BEST DEAL', highlight: false },
+              ].map(plan => (
+                <div key={plan.label} style={{
+                  display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px',
+                  borderRadius: 14, border: plan.highlight ? '2px solid var(--cyan)' : '1px solid var(--border)',
+                  background: plan.highlight ? 'rgba(0,212,255,0.06)' : 'var(--card)',
+                  cursor: 'pointer', position: 'relative',
+                }} onClick={() => setPremiumOpen(false)}>
+                  {plan.badge && (
+                    <div style={{ position: 'absolute', top: -10, right: 14, background: plan.highlight ? 'var(--cyan)' : 'var(--pink)', color: plan.highlight ? '#000' : '#fff', fontSize: 9, fontWeight: 800, padding: '2px 8px', borderRadius: 20, letterSpacing: 1 }}>{plan.badge}</div>
+                  )}
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontWeight: 700, fontSize: 15, color: plan.highlight ? 'var(--cyan)' : 'var(--text)' }}>{plan.label}</div>
+                    <div style={{ fontSize: 11, color: 'var(--t2)', marginTop: 2 }}>{plan.sub}</div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontWeight: 900, fontSize: 22, color: plan.highlight ? 'var(--cyan)' : 'var(--text)' }}>{plan.price}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div style={{ padding: '12px 20px 20px', textAlign: 'center' }}>
+              <div style={{ fontSize: 10, color: 'var(--t3)', marginBottom: 12 }}>Cancel anytime · Secure payment</div>
+              <button className="pp-cancel" onClick={() => setPremiumOpen(false)}>Maybe Later</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── PROFILE MODAL ── */}
       {profileOpen && (
