@@ -766,6 +766,7 @@ table.dbt tr:hover td{background:rgba(255,255,255,.02)}
   max-height:88vh;overflow-y:auto;
 }
 @keyframes tinfo-slide-up{from{transform:translateY(60px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(12px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
 .tinfo-drag-handle{width:36px;height:4px;border-radius:4px;background:rgba(255,255,255,0.18);flex-shrink:0;margin-bottom:4px}
 .tinfo-art-wrap{position:relative;width:160px;height:160px;flex-shrink:0}
 .tinfo-art{

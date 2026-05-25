@@ -87,6 +87,9 @@ export default function App() {
   const [likedMusicOpen, setLikedMusicOpen] = useState(false);
   const [addExtPlTrack, setAddExtPlTrack] = useState<ExternalTrack | null>(null);
   const [premiumOpen, setPremiumOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const likedExtTracksRef = useRef<ExternalTrack[]>([]);
 
   const sessionKey = useMemo(() => {
     let key = localStorage.getItem('zera_session_key');
@@ -151,6 +154,15 @@ export default function App() {
       })
       .catch(() => {});
   }, [sessionKey]);
+
+  // Keep ref in sync so handleLikeExt can read latest without stale closure
+  useEffect(() => { likedExtTracksRef.current = likedExtTracks; }, [likedExtTracks]);
+
+  const showToast = useCallback((msg: string) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast(msg);
+    toastTimerRef.current = setTimeout(() => setToast(null), 2200);
+  }, []);
 
   // Auto-save liked tracks to DB whenever they change
   useEffect(() => {
@@ -268,13 +280,15 @@ export default function App() {
   }, []);
 
   const handleLikeExt = useCallback((t: ExternalTrack) => {
+    const wasLiked = likedExtTracksRef.current.some(x => x.id === t.id);
     setLikedExtTracks(prev => {
       const alreadyLiked = prev.some(x => x.id === t.id);
       const next = alreadyLiked ? prev.filter(x => x.id !== t.id) : [...prev, t];
       localStorage.setItem('zera_liked_ext_tracks', JSON.stringify(next));
       return next;
     });
-  }, []);
+    showToast(wasLiked ? '✕  Removed from Liked Music' : '♥  Added to Liked Music');
+  }, [showToast]);
 
   const handleAddExtToPlaylist = useCallback((t: ExternalTrack, playlistId: number) => {
     extTracksMapRef.current.set(t.id, t);
@@ -841,16 +855,20 @@ export default function App() {
             </div>
             <div style={{ padding: '20px 20px 8px', display: 'flex', flexDirection: 'column', gap: 10 }}>
               {[
-                { label: 'Monthly', price: '₹67', sub: 'per month', badge: null, highlight: false },
-                { label: '6 Months', price: '₹200', sub: '₹33/month · Save 50%', badge: 'POPULAR', highlight: true },
-                { label: 'Yearly', price: '₹600', sub: '₹50/month · Best Value', badge: 'BEST DEAL', highlight: false },
+                { label: 'Monthly', price: '₹67', sub: 'per month', badge: null as string | null, highlight: false },
+                { label: '6 Months', price: '₹200', sub: '₹33/month · Save 50%', badge: 'POPULAR' as string | null, highlight: true },
+                { label: 'Yearly', price: '₹600', sub: '₹50/month · Best Value', badge: 'BEST DEAL' as string | null, highlight: false },
               ].map(plan => (
-                <div key={plan.label} style={{
+                <button key={plan.label} style={{
                   display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px',
                   borderRadius: 14, border: plan.highlight ? '2px solid var(--cyan)' : '1px solid var(--border)',
-                  background: plan.highlight ? 'rgba(0,212,255,0.06)' : 'var(--card)',
-                  cursor: 'pointer', position: 'relative',
-                }} onClick={() => setPremiumOpen(false)}>
+                  background: plan.highlight ? 'rgba(0,212,255,0.08)' : 'var(--card)',
+                  cursor: 'pointer', position: 'relative', width: '100%', textAlign: 'left',
+                  transition: 'transform 0.1s, box-shadow 0.1s',
+                }} onClick={() => { setPremiumOpen(false); showToast(`🎵  ${plan.label} plan selected — payment coming soon!`); }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.transform = 'scale(1.02)'; (e.currentTarget as HTMLElement).style.boxShadow = plan.highlight ? '0 4px 20px rgba(0,212,255,0.3)' : '0 4px 16px rgba(0,0,0,0.4)'; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.transform = ''; (e.currentTarget as HTMLElement).style.boxShadow = ''; }}
+                >
                   {plan.badge && (
                     <div style={{ position: 'absolute', top: -10, right: 14, background: plan.highlight ? 'var(--cyan)' : 'var(--pink)', color: plan.highlight ? '#000' : '#fff', fontSize: 9, fontWeight: 800, padding: '2px 8px', borderRadius: 20, letterSpacing: 1 }}>{plan.badge}</div>
                   )}
@@ -861,7 +879,7 @@ export default function App() {
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ fontWeight: 900, fontSize: 22, color: plan.highlight ? 'var(--cyan)' : 'var(--text)' }}>{plan.price}</div>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
             <div style={{ padding: '12px 20px 20px', textAlign: 'center' }}>
@@ -869,6 +887,21 @@ export default function App() {
               <button className="pp-cancel" onClick={() => setPremiumOpen(false)}>Maybe Later</button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ── TOAST NOTIFICATION ── */}
+      {toast && (
+        <div style={{
+          position: 'fixed', bottom: 96, left: '50%', transform: 'translateX(-50%)',
+          background: 'rgba(20,20,28,0.96)', color: 'white', padding: '10px 22px',
+          borderRadius: 24, fontSize: 13, fontWeight: 600, zIndex: 99999,
+          backdropFilter: 'blur(20px)', border: '1px solid rgba(255,255,255,0.12)',
+          boxShadow: '0 8px 32px rgba(0,0,0,0.5)', whiteSpace: 'nowrap',
+          pointerEvents: 'none',
+          animation: 'toastIn 0.2s ease',
+        }}>
+          {toast}
         </div>
       )}
 
