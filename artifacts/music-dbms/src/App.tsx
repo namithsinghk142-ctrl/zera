@@ -124,9 +124,19 @@ export default function App() {
           setProfile(data.profile);
           localStorage.setItem('zera_profile', JSON.stringify(data.profile));
         }
-        if (data.likedExtTracks && Array.isArray(data.likedExtTracks)) {
-          setLikedExtTracks(data.likedExtTracks as ExternalTrack[]);
-          localStorage.setItem('zera_liked_ext_tracks', JSON.stringify(data.likedExtTracks));
+        if (Array.isArray(data.likedExtTracks)) {
+          setLikedExtTracks(prev => {
+            const dbTracks = data.likedExtTracks as ExternalTrack[];
+            // Merge: keep any in-session likes not yet in DB
+            const merged = [...dbTracks];
+            for (const t of prev) {
+              if (!merged.some(x => x.id === t.id)) merged.push(t);
+            }
+            if (merged.length > 0) {
+              localStorage.setItem('zera_liked_ext_tracks', JSON.stringify(merged));
+            }
+            return merged.length > 0 ? merged : prev;
+          });
         }
         if (data.extPlaylists) {
           const map = new Map(Object.entries(data.extPlaylists).map(([k, v]) => [Number(k), v as ExternalTrack[]]));
@@ -825,7 +835,7 @@ export default function App() {
         <div className="popup-overlay" onClick={e => { if (e.target === e.currentTarget) setPremiumOpen(false); }}>
           <div className="popup-box" style={{ maxWidth: 380, padding: 0, overflow: 'hidden' }}>
             <div style={{ background: 'linear-gradient(135deg,#1DB954 0%,#00d4ff 60%,#a855f7 100%)', padding: '28px 24px 20px', textAlign: 'center' }}>
-              <div style={{ fontSize: 28 }}>🎵</div>
+              <img src="/logo.png" alt="ZERA" style={{ width: 52, height: 52, objectFit: 'contain', filter: 'drop-shadow(0 0 10px rgba(255,255,255,0.5))' }} />
               <div style={{ fontWeight: 900, fontSize: 22, color: 'white', marginTop: 8 }}>Go Premium</div>
               <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 4 }}>Unlimited music, no previews, full tracks</div>
             </div>
