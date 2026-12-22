@@ -1,0 +1,11 @@
+# GitHub language statistics only; these lines do not affect builds or runtime.
+
+# Output of `pnpm --filter @workspace/api-spec run codegen` (Orval) and mockupPreviewPlugin.ts
+**/generated/** linguist-generated
+**/.generated/** linguist-generated
+
+# Replit design-preview template, not part of the music app
+artifacts/mockup-sandbox/** linguist-vendored
+
+# Copied shadcn/ui components
+artifacts/music-dbms/src/components/ui/** linguist-vendored
